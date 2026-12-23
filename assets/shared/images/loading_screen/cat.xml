@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="cat.png">
+	<SubTexture name="run0000" x="2106" y="0" width="216" height="378" frameX="-248" frameY="-221" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0001" x="1257" y="0" width="201" height="385" frameX="-259" frameY="-211" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0002" x="640" y="0" width="184" height="391" frameX="-278" frameY="-205" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0003" x="826" y="0" width="194" height="387" frameX="-269" frameY="-205" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0004" x="2562" y="0" width="224" height="373" frameX="-240" frameY="-211" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0005" x="0" y="403" width="235" height="364" frameX="-229" frameY="-221" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0006" x="3635" y="0" width="223" height="368" frameX="-241" frameY="-211" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0007" x="3038" y="0" width="185" height="372" frameX="-278" frameY="-205" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0008" x="3225" y="0" width="184" height="370" frameX="-278" frameY="-205" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="run0009" x="237" y="403" width="201" height="360" frameX="-259" frameY="-211" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0000" x="1022" y="0" width="233" height="387" frameX="-248" frameY="-212" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0001" x="416" y="0" width="222" height="394" frameX="-259" frameY="-202" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0002" x="0" y="0" width="202" height="401" frameX="-278" frameY="-195" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0003" x="204" y="0" width="210" height="397" frameX="-269" frameY="-195" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0004" x="1460" y="0" width="237" height="383" frameX="-240" frameY="-201" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0005" x="2788" y="0" width="248" height="373" frameX="-229" frameY="-212" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0006" x="2324" y="0" width="236" height="378" frameX="-241" frameY="-201" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0007" x="1699" y="0" width="201" height="382" frameX="-278" frameY="-195" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0008" x="1902" y="0" width="202" height="380" frameX="-278" frameY="-195" frameWidth="680" frameHeight="700"/>
+	<SubTexture name="see0009" x="3411" y="0" width="222" height="369" frameX="-259" frameY="-202" frameWidth="680" frameHeight="700"/>
+</TextureAtlas>
