@@ -45,3 +45,4 @@ Easy Engine is a modified version of Psych Engine 1.0.4 by Shadow Mario, Riveren
 - New Year look of the achievements and options buttons and of the update message, snow and snowdrifts in the main menu from December 1 to January 14
 - Fixed: runHaxeCode that ended with a list of objects (camera filters for example) broke the rest of the Lua function
 - On the first start the game takes the language of the computer if there is a translation (Russian, Portuguese), English if there is not
+- Fixed: the game did not start from a folder with Russian letters in its path

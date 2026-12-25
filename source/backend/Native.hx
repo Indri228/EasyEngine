@@ -64,6 +64,20 @@ class Native
 {
 	public static function __init__():Void
 	{
+		#if (cpp && windows)
+		// all files are opened from the folder of the game, also if it was started from another one
+		untyped __cpp__('
+			wchar_t gamePath[2048];
+			DWORD gamePathSize = GetModuleFileNameW(NULL, gamePath, 2048);
+			if (gamePathSize > 0 && gamePathSize < 2048) {
+				wchar_t* lastSlash = wcsrchr(gamePath, 92);
+				if (lastSlash) {
+					*lastSlash = 0;
+					SetCurrentDirectoryW(gamePath);
+				}
+			}
+		');
+		#end
 		registerDPIAware();
 	}
 
