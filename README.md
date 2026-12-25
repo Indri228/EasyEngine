@@ -2,50 +2,50 @@
 
 # Easy Engine 1.0.1
 
-Движок для Friday Night Funkin' от **Zhekan222**, основан на [Psych Engine 1.0.4](https://github.com/ShadowMario/FNF-PsychEngine).
+An engine for Friday Night Funkin' by **Zhekan222**, based on [Psych Engine 1.0.4](https://github.com/ShadowMario/FNF-PsychEngine). It is a fan-made fork, not an official version of Psych Engine.
 
-*An engine for Friday Night Funkin' by Zhekan222, based on Psych Engine 1.0.4. It is a fan-made fork, not an official version of Psych Engine.*
+*Движок для Friday Night Funkin' от Zhekan222, основан на Psych Engine 1.0.4. Русский язык в игре есть.*
 
-## Что в нём есть
+## Features
 
-- **Моды с Psych Engine и Codename Engine** в одной игре: песни, персонажи, сцены, недели и скрипты песен.
-- **Выбор мода на TAB** в главном меню: список с картинками и названиями. В настройках можно включить все моды сразу.
-- **Русский язык**: меню, настройки, пауза и достижения.
-- **Зелёный стиль**: своё лого, меню и музыка.
-- **Свой статус в Discord.** Если у мода есть свой ID, показывается он.
-- **Для авторов модов**: свои меню на скриптах, название и иконка окна.
-- **Повтор куска песни** для тренировки, статистика и часы по модам.
-- **Ошибки скриптов понятными словами** (F1) и перезапуск скриптов на лету (F6).
-- Секрет на экране загрузки.
+- **Psych Engine and Codename Engine mods** in one game: songs, characters, stages, weeks and song scripts.
+- **Mod selection with TAB** in the main menu: a list with pictures and names. You can also turn on all mods at once in the options.
+- **Russian language**: menus, options, pause menu and achievements.
+- **Green style**: its own logo, menus and music.
+- **Its own Discord status.** If a mod has its own ID, that one is shown.
+- **For mod makers**: your own menus made with scripts, window title and icon.
+- **Practice** that repeats a part of a song, statistics and time played for each mod.
+- **Script errors explained in simple words** (F1) and script reload during a song (F6).
+- A secret on the loading screen.
 
-![Главное меню](docs/img/easy/menu.png)
-![Настройки](docs/img/easy/options.png)
+![Main menu](docs/img/easy/menu.png)
+![Options](docs/img/easy/options.png)
 
-## Как скачать и запустить
+## How to download and run
 
-1. Открой раздел **Releases** справа на этой странице и скачай `EasyEngine-1.0.1-Windows.zip`.
-2. Распакуй **всю папку**.
-3. Запусти `EasyEngine.exe`.
+1. Open **Releases** on the right side of this page and download `EasyEngine-1.0.1-Windows.zip`.
+2. Unpack **the whole folder**.
+3. Run `EasyEngine.exe`.
 
-Если Windows покажет окно «Система защитила ваш компьютер», нажми «Подробнее», потом «Выполнить в любом случае». Так бывает, потому что у игры нет платной подписи.
+If Windows shows "Windows protected your PC", click "More info", then "Run anyway". This happens because the game has no paid signature.
 
-## Как поставить мод
+## How to install a mod
 
-Перетащи архив или папку мода на окно игры. Или положи папку в `mods`, запусти игру и нажми **TAB** в главном меню.
+Drop a zip or a folder with the mod on the game window. Or put the folder in `mods`, start the game and press **TAB** in the main menu.
 
-Пока не поддерживаются собственные меню модов с Codename Engine.
+Custom menus of Codename Engine mods are not supported yet.
 
-## Как собрать из кода
+## How to build from source
 
-Смотри [инструкцию](docs/BUILDING.md), она такая же, как у Psych Engine.
+See the [instructions](docs/BUILDING.md), they are the same as for Psych Engine.
 
-## Авторы
+## Credits
 
 - **Zhekan222**: Easy Engine.
 - **ninjamuffin99, PhantomArcade, evilsk8r, Kawai Sprite**: Friday Night Funkin'.
-- Поддержка модов сделана для формата [Codename Engine](https://github.com/CodenameCrew/CodenameEngine).
+- Mod support is made for the format of [Codename Engine](https://github.com/CodenameCrew/CodenameEngine).
 
-### Авторы Psych Engine
+### Psych Engine credits
 
 * Shadow Mario - Main Programmer and Head of Psych Engine.
 * Riveren - Main Artist/Animator of Psych Engine.
@@ -64,6 +64,6 @@
 * Ezhalt - Pessy's Easter Egg Jingle.
 * MaliciousBunny - Video for the Final Update.
 
-## Лицензия
+## License
 
-[Apache License 2.0](LICENSE), как у Psych Engine. Что изменено, написано в [CHANGES.md](CHANGES.md).
+[Apache License 2.0](LICENSE), the same as Psych Engine. All changes are listed in [CHANGES.md](CHANGES.md).
