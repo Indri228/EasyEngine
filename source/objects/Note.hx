@@ -497,12 +497,30 @@ class Note extends FlxSprite
 		}
 	}
 
+	// the arrows with different colors are drawn together, it is much faster
+	@:noCompletion
+	override function drawComplex(camera:flixel.FlxCamera):Void
+	{
+		var own = shader;
+		if(!shaders.RGBBatchShader.canUse(own))
+		{
+			super.drawComplex(camera);
+			return;
+		}
+
+		shaders.RGBBatchShader.current = cast own;
+		@:bypassAccessor shader = shaders.RGBBatchShader.shared;
+		super.drawComplex(camera);
+		@:bypassAccessor shader = own;
+	}
+
 	override public function destroy()
 	{
 		super.destroy();
 		_lastValidChecked = '';
 	}
 
+	public var sizeMult:Float = 1; // Easy Engine: size of the arrows in songs of Codename
 	public function followStrumNote(myStrum:StrumNote, fakeCrochet:Float, songSpeed:Float = 1)
 	{
 		var strumX:Float = myStrum.x;
@@ -533,14 +551,14 @@ class Note extends FlxSprite
 				{
 					y -= PlayState.daPixelZoom * 9.5;
 				}
-				y -= (frameHeight * scale.y) - (Note.swagWidth / 2);
+				y -= (frameHeight * scale.y) - (Note.swagWidth * sizeMult / 2);
 			}
 		}
 	}
 
 	public function clipToStrumNote(myStrum:StrumNote)
 	{
-		var center:Float = myStrum.y + offsetY + Note.swagWidth / 2;
+		var center:Float = myStrum.y + offsetY + Note.swagWidth * sizeMult / 2;
 		if((mustPress || !ignoreNote) && (wasGoodHit || (prevNote.wasGoodHit && !canBeHit)))
 		{
 			var swagRect:FlxRect = clipRect;

@@ -63,7 +63,8 @@ class PsychUIInputText extends FlxSpriteGroup
 	public function new(x:Float = 0, y:Float = 0, wid:Int = 100, ?text:String = '', size:Int = 8)
 	{
 		super(x, y);
-		this.bg = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+		this.bg = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+		this.bg.color = FlxColor.BLACK;
 		this.behindText = new FlxSprite(1, 1).makeGraphic(1, 1, FlxColor.WHITE);
 		this.selection = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
 		this.textObj = new FlxText(1, 1, Math.max(1, wid - 2), '', size);
@@ -88,6 +89,31 @@ class PsychUIInputText extends FlxSpriteGroup
 		FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown);
 	}
 	
+	public function grow()
+	{
+		growTo(Std.int(bg.width * EasyUI.SCALE), EasyUI.BOX_SIZE, 0);
+	}
+
+	/** side: place on the right for buttons */
+	function growTo(newWidth:Int, newHeight:Int, side:Int)
+	{
+		bg.color = EasyUI.BORDER;
+		bg.setGraphicSize(newWidth, newHeight);
+		bg.updateHitbox();
+		behindText.color = EasyUI.DARK;
+		behindText.setGraphicSize(newWidth - 2 - side, newHeight - 2);
+		behindText.updateHitbox();
+		selection.color = EasyUI.BUTTON;
+
+		EasyUI.font(textObj);
+		textObj.color = EasyUI.LIGHT;
+		fieldWidth = Std.int(behindText.width);
+		textObj.setPosition(bg.x + 2, bg.y + (newHeight - textObj.height) / 2);
+		caret.setGraphicSize(1, textObj.height - 4);
+		caret.updateHitbox();
+		text = text;
+	}
+
 	public var selectIndex:Int = -1;
 	public var caretIndex(default, set):Int = -1;
 	var _caretTime:Float = 0;

@@ -58,6 +58,7 @@ class MusicBeatState extends FlxState
 		var oldStep:Int = curStep;
 		timePassedOnState += elapsed;
 		EasyMods.onUpdate(elapsed);
+		ScriptErrors.checkKey(this);
 
 		updateCurStep();
 		updateBeat();

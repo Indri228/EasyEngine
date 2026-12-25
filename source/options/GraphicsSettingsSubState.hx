@@ -54,8 +54,9 @@ class GraphicsSettingsSubState extends BaseOptionsMenu
 
 		final refreshRate:Int = FlxG.stage.application.window.displayMode.refreshRate;
 		option.minValue = 60;
-		option.maxValue = 240;
-		option.defaultValue = Std.int(FlxMath.bound(refreshRate, option.minValue, option.maxValue));
+		option.maxValue = 520;
+		option.scrollSpeed = 250;
+		option.defaultValue = Std.int(FlxMath.bound(refreshRate, option.minValue, 240));
 		option.displayFormat = '%v FPS';
 		option.onChange = onChangeFramerate;
 		#end

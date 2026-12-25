@@ -20,6 +20,7 @@ class MenuCharacterEditorState extends MusicBeatState implements PsychUIEventHan
 	var unsavedProgress:Bool = false;
 
 	override function create() {
+		EasyUI.begin();
 		characterFile =
 		{
 			image: 'Menu_Dad',
@@ -45,10 +46,10 @@ class MenuCharacterEditorState extends MusicBeatState implements PsychUIEventHan
 			grpWeekCharacters.add(weekCharacterThing);
 		}
 
-		add(new FlxSprite(0, 56).makeGraphic(FlxG.width, 386, 0xFFF9CF51));
+		add(new FlxSprite(0, 56).makeGraphic(FlxG.width, 386, 0xFF1F6B3C));
 		add(grpWeekCharacters);
 
-		txtOffsets = new FlxText(20, 10, 0, "[0, 0]", 32);
+		txtOffsets = new FlxText(150, 10, 0, "[0, 0]", 32);
 		txtOffsets.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER);
 		txtOffsets.alpha = 0.7;
 		add(txtOffsets);
@@ -63,6 +64,9 @@ class MenuCharacterEditorState extends MusicBeatState implements PsychUIEventHan
 		addEditorBox();
 		FlxG.mouse.visible = true;
 		updateCharacters();
+		EasyUI.dress(cast members, [grpWeekCharacters]);
+		UI_typebox.setPosition(60, FlxG.height - UI_typebox.bg.height - 15);
+		UI_mainbox.setPosition(FlxG.width - UI_mainbox.bg.width - 15, FlxG.height - UI_mainbox.bg.height - 10);
 
 		super.create();
 	}
@@ -100,7 +104,7 @@ class MenuCharacterEditorState extends MusicBeatState implements PsychUIEventHan
 	function addTypeUI() {
 		var tab_group = UI_typebox.getTab('Character Type').menu;
 
-		characterTypeRadio = new PsychUIRadioGroup(10, 20, ['Opponent', 'Boyfriend', 'Girlfriend'], 40);
+		characterTypeRadio = new PsychUIRadioGroup(10, 20, [for (side in ['Opponent', 'Boyfriend', 'Girlfriend']) EasyUI.tr(side)], 40);
 		characterTypeRadio.checked = 0;
 		characterTypeRadio.onClick = updateCharacters;
 		tab_group.add(characterTypeRadio);

@@ -54,6 +54,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 	var unsavedProgress:Bool = false;
 
 	override function create() {
+		EasyUI.begin();
 		persistentUpdate = persistentDraw = true;
 		camGame = initPsychCamera();
 		camGame.bgColor = FlxColor.fromHSL(0, 0, 0.5);
@@ -105,21 +106,21 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 		tipText.scrollFactor.set();
 		add(tipText);
 
-		offsetLoopText = new FlxText(10, 10, 0, '', 32);
+		offsetLoopText = new FlxText(10, 40, 0, '', 32);
 		offsetLoopText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		offsetLoopText.cameras = [camHUD];
 		offsetLoopText.scrollFactor.set();
 		add(offsetLoopText);
 		offsetLoopText.visible = false;
 
-		offsetIdleText = new FlxText(10, 46, 0, '', 32);
+		offsetIdleText = new FlxText(10, 76, 0, '', 32);
 		offsetIdleText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		offsetIdleText.cameras = [camHUD];
 		offsetIdleText.scrollFactor.set();
 		add(offsetIdleText);
 		offsetIdleText.visible = false;
 
-		animText = new FlxText(10, 22, FlxG.width - 20, '', 8);
+		animText = new FlxText(10, 42, FlxG.width - 20, '', 8);
 		animText.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		animText.scrollFactor.set();
 		animText.cameras = [camHUD];
@@ -136,6 +137,9 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 		addEditorBox();
 		FlxG.mouse.visible = true;
 		updateCharTypeBox();
+		EasyUI.dress(cast members, [mainGroup, hudGroup]);
+		UI_mainbox.setPosition(FlxG.width - UI_mainbox.bg.width - 15, FlxG.height - UI_mainbox.bg.height - 15);
+		UI_typebox.setPosition(UI_mainbox.x - UI_typebox.bg.width - 10, FlxG.height - UI_typebox.bg.height - 15);
 		
 		super.create();
 	}
@@ -163,7 +167,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 	function addTypeUI() {
 		var tab_group = UI_typebox.getTab('Character Type').menu;
 		
-		characterTypeRadio = new PsychUIRadioGroup(10, 20, ['Left', 'Center', 'Right'], 40);
+		characterTypeRadio = new PsychUIRadioGroup(10, 20, [for (side in ['Left', 'Center', 'Right']) EasyUI.tr(side)], 40);
 		characterTypeRadio.checked = 0;
 		characterTypeRadio.onClick = function() {
 			switch(characterTypeRadio.checked)
@@ -196,8 +200,8 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 
 				curSelectedAnim = animation;
 				var animShit:DialogueAnimArray = character.dialogueAnimations.get(curSelectedAnim);
-				offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-				offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+				offsetLoopText.text = EasyUI.tr('Loop: {1}', [animShit.loop_offsets]);
+				offsetIdleText.text = EasyUI.tr('Idle: {1}', [animShit.idle_offsets]);
 
 				animationInputText.text = animShit.anim;
 				loopInputText.text = animShit.loop_name;
@@ -386,12 +390,12 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 			var animShit:DialogueAnimArray = character.dialogueAnimations.get(curSelectedAnim);
 			ghostLoop.playAnim(animShit.anim);
 			ghostIdle.playAnim(animShit.anim, true);
-			offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-			offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+			offsetLoopText.text = EasyUI.tr('Loop: {1}', [animShit.loop_offsets]);
+			offsetIdleText.text = EasyUI.tr('Idle: {1}', [animShit.idle_offsets]);
 		}
 
 		curAnim = 0;
-		animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+		animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [character.jsonFile.animations[curAnim].anim, curAnim + 1, character.jsonFile.animations.length]);
 
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
@@ -509,8 +513,8 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 				}
 
 				if(moved) {
-					offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-					offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+					offsetLoopText.text = EasyUI.tr('Loop: {1}', [animShit.loop_offsets]);
+					offsetIdleText.text = EasyUI.tr('Idle: {1}', [animShit.idle_offsets]);
 					ghostLoop.offset.set(animShit.loop_offsets[0], animShit.loop_offsets[1]);
 					ghostIdle.offset.set(animShit.idle_offsets[0], animShit.idle_offsets[1]);
 				}
@@ -549,7 +553,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 					mainGroup.alpha = 0;
 					ghostLoop.alpha = 0.6;
 					ghostIdle.alpha = 0.6;
-					tipText.text = TIP_TEXT_OFFSET;
+					tipText.text = EasyUI.trLines(TIP_TEXT_OFFSET);
 					offsetLoopText.visible = true;
 					offsetIdleText.visible = true;
 					animText.visible = false;
@@ -559,7 +563,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 					mainGroup.alpha = 1;
 					ghostLoop.alpha = 0;
 					ghostIdle.alpha = 0;
-					tipText.text = TIP_TEXT_MAIN;
+					tipText.text = EasyUI.trLines(TIP_TEXT_MAIN);
 					offsetLoopText.visible = false;
 					offsetIdleText.visible = false;
 					animText.visible = true;
@@ -570,7 +574,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 					else if(curAnim >= character.jsonFile.animations.length) curAnim = 0;
 					
 					character.playAnim(character.jsonFile.animations[curAnim].anim);
-					animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+					animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [character.jsonFile.animations[curAnim].anim, curAnim + 1, character.jsonFile.animations.length]);
 				}
 				lastTab = UI_mainbox.selectedName;
 				currentGhosts = 0;
@@ -595,7 +599,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 							}
 						}
 					}
-					animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+					animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [character.jsonFile.animations[curAnim].anim, curAnim + 1, character.jsonFile.animations.length]);
 				}
 			}
 

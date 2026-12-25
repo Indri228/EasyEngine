@@ -1,5 +1,6 @@
 package states;
 
+import flixel.graphics.frames.FlxAtlasFrames;
 import backend.Highscore;
 import backend.StageData;
 import backend.WeekData;
@@ -175,6 +176,7 @@ class PlayState extends MusicBeatState
 	public var gfSpeed:Int = 1;
 	public var health(default, set):Float = 1;
 	public var combo:Int = 0;
+	public var maxCombo:Int = 0;
 
 	public var healthBar:Bar;
 	public var timeBar:Bar;
@@ -268,9 +270,11 @@ class PlayState extends MusicBeatState
 
 	private static var _lastLoadedModDirectory:String = '';
 	public static var nextReloadAll:Bool = false;
+	public static var isCreating:Bool = false; // for LoadingState.remember
 	override public function create()
 	{
 		//trace('Playback Rate: ' + playbackRate);
+		isCreating = true;
 		_lastLoadedModDirectory = Mods.currentModDirectory;
 		Paths.clearStoredMemory();
 		if(nextReloadAll)
@@ -287,7 +291,15 @@ class PlayState extends MusicBeatState
 		instance = this;
 
 		PauseSubState.songName = null; //Reset to default
-		playbackRate = ClientPrefs.getGameplaySetting('songspeed');
+		playbackRate = EasyMods.getArg('-rate') != null ? Std.parseFloat(EasyMods.getArg('-rate')) : ClientPrefs.getGameplaySetting('songspeed');
+
+		if(practice != null && practice.song != getPracticeName()) practice = null;
+		if(practice != null)
+		{
+			playbackRate = practice.rate;
+			startOnTime = practice.start > 1500 ? practice.start - 1150 : 0; // a moment to get ready
+		}
+		statsMod = Mods.currentModDirectory;
 
 		keysArray = [
 			'note_left',
@@ -303,7 +315,7 @@ class PlayState extends MusicBeatState
 		healthGain = ClientPrefs.getGameplaySetting('healthgain');
 		healthLoss = ClientPrefs.getGameplaySetting('healthloss');
 		instakillOnMiss = ClientPrefs.getGameplaySetting('instakill');
-		practiceMode = ClientPrefs.getGameplaySetting('practice');
+		practiceMode = ClientPrefs.getGameplaySetting('practice') || practice != null;
 		cpuControlled = ClientPrefs.getGameplaySetting('botplay') || EasyMods.hasArg('-botplay');
 		guitarHeroSustains = ClientPrefs.data.guitarHeroSustains;
 
@@ -625,6 +637,8 @@ class PlayState extends MusicBeatState
 			eventNotes.sort(sortByTime);
 		}
 
+		if(practice != null) addPracticeText();
+
 		startCallback();
 		RecalculateRating(false, false);
 
@@ -651,12 +665,15 @@ class PlayState extends MusicBeatState
 		splash.alpha = 0.000001; //cant make it invisible or it won't allow precaching
 
 		super.create();
+		for (key in LoadingState.remembered) if(!Paths.localTrackedAssets.contains(key)) Paths.localTrackedAssets.push(key); // will be used later in the song
 		Paths.clearUnusedMemory();
 
 		cacheCountdown();
 		cachePopUpScore();
 
 		if(eventNotes.length < 1) checkEventNote();
+		isCreating = false;
+		LoadingState.saveMemory();
 	}
 
 	function set_songSpeed(value:Float):Float
@@ -952,6 +969,141 @@ class PlayState extends MusicBeatState
 	public var countdownGo:FlxSprite;
 	public static var startOnTime:Float = 0;
 
+	// Easy Engine: the part of the song that is repeated, null in a normal game
+	public static var practice:substates.PracticeSubState.PracticeLoop = null;
+	public static function getPracticeName():String
+		return Mods.currentModDirectory + '/' + Song.loadedSongName;
+
+	function repeatPractice()
+	{
+		if(paused) return;
+		practice.loops++;
+		practice.lastMisses = songMisses;
+		canPause = false;
+		PauseSubState.restartSong(true);
+	}
+
+	// the camera is at once on the one who sings there
+	function showPracticeSection()
+	{
+		var time:Float = 0;
+		var bpm:Float = SONG.bpm;
+		for (i => section in SONG.notes)
+		{
+			if(section == null) continue;
+			if(section.changeBPM) bpm = section.bpm;
+			time += (section.sectionBeats > 0 ? section.sectionBeats : 4) * 60000 / bpm;
+			if(time <= startOnTime) continue;
+			moveCameraSection(i);
+			break;
+		}
+		FlxG.camera.snapToTarget();
+	}
+
+	function addPracticeText()
+	{
+		var text:String = Language.getPhrase('practice_text', 'PRACTICE  {1} - {2}   {3}%   repeat {4}', [substates.PracticeSubState.formatTime(practice.start),
+			substates.PracticeSubState.formatTime(practice.end), Math.round(practice.rate * 100), practice.loops + 1]);
+		if(practice.lastMisses >= 0) text += '   ' + Language.getPhrase('practice_misses', 'misses last time: {1}', [practice.lastMisses]);
+		var label:FlxText = substates.ModSwitchSubState.makeText(12, FlxG.height - 28, 0, text, 18);
+		label.color = 0xFFC6FF4A;
+		label.cameras = [camOther];
+		add(label);
+	}
+
+	public function openScriptErrors()
+	{
+		if(!startedCountdown || !canPause || paused) return;
+		FlxG.camera.followLerp = 0;
+		persistentUpdate = false;
+		persistentDraw = true;
+		paused = true;
+		openSubState(new substates.ScriptErrorsSubState());
+	}
+
+	/** Easy Engine: starts the scripts whose files were changed again, the song goes on (F6) */
+	public function reloadScripts()
+	{
+		var done:Array<String> = [];
+		#if LUA_ALLOWED
+		for (script in luaArray.copy())
+		{
+			var path:String = script.scriptName;
+			if(script.closed || !FileSystem.exists(path) || script.fileTime == FileSystem.stat(path).mtime.getTime()) continue;
+
+			var index:Int = luaArray.indexOf(script);
+			script.call('onDestroy', []);
+			script.stop();
+			luaArray.remove(script);
+			for (tag in script.madeTags) LuaUtils.destroyObject(tag);
+			backend.ScriptErrors.forget(path);
+
+			var fresh:FunkinLua = new FunkinLua(path);
+			luaArray.remove(fresh);
+			luaArray.insert(index, fresh);
+			for (name => value in scriptValues) fresh.set(name, value);
+			fresh.call('onCreatePost', []);
+			if(!startingSong) fresh.call('onSongStart', []);
+			done.push(path);
+		}
+		#end
+
+		#if HSCRIPT_ALLOWED
+		for (script in hscriptArray.copy())
+		{
+			var path:String = script.origin;
+			if(path == null || !FileSystem.exists(path) || script.fileTime == FileSystem.stat(path).mtime.getTime()) continue;
+
+			var index:Int = hscriptArray.indexOf(script);
+			if(script.exists('onDestroy')) script.call('onDestroy');
+			script.destroy();
+			hscriptArray.remove(script);
+			backend.ScriptErrors.forget(path);
+
+			var count:Int = hscriptArray.length;
+			initHScript(path);
+			done.push(path);
+			if(hscriptArray.length == count) // it has an error, F6 tries again after the next change
+			{
+				brokenHScripts.push(path);
+				continue;
+			}
+			startReloadedHScript(index);
+		}
+		for (path in brokenHScripts.copy())
+		{
+			if(done.contains(path)) continue;
+			backend.ScriptErrors.forget(path);
+			var count:Int = hscriptArray.length;
+			initHScript(path);
+			done.push(path);
+			if(hscriptArray.length == count) continue;
+			brokenHScripts.remove(path);
+			startReloadedHScript(hscriptArray.length - 1);
+		}
+		#end
+
+		if(done.length > 0)
+			EasyMods.showError(Language.getPhrase('scripts_reloaded', 'Reloaded: {1}', [[for (path in done) path.split('/').pop()].join(', ')]), 0xC6FF4A);
+		else if(codename != null)
+			EasyMods.showError(Language.getPhrase('scripts_codename', 'Scripts of Codename Engine: pause and press F5'), 0xF2FFF5);
+		else
+			EasyMods.showError(Language.getPhrase('scripts_same', 'No script was changed'), 0xF2FFF5);
+	}
+
+	var scriptValues:Map<String, Dynamic> = []; // everything that was set on all scripts
+	#if HSCRIPT_ALLOWED
+	var brokenHScripts:Array<String> = [];
+	function startReloadedHScript(index:Int)
+	{
+		var fresh:HScript = hscriptArray.pop();
+		hscriptArray.insert(index, fresh);
+		for (name => value in scriptValues) fresh.set(name, value);
+		if(fresh.exists('onCreatePost')) fresh.call('onCreatePost');
+		if(!startingSong && fresh.exists('onSongStart')) fresh.call('onSongStart');
+	}
+	#end
+
 	function cacheCountdown()
 	{
 		var introAssets:Map<String, Array<String>> = new Map<String, Array<String>>();
@@ -986,6 +1138,7 @@ class PlayState extends MusicBeatState
 			canPause = true;
 			generateStaticArrows(0);
 			generateStaticArrows(1);
+			if(codename != null) codename.placeStrums();
 			for (i in 0...playerStrums.length) {
 				setOnScripts('defaultPlayerStrumX' + i, playerStrums.members[i].x);
 				setOnScripts('defaultPlayerStrumY' + i, playerStrums.members[i].y);
@@ -1001,10 +1154,12 @@ class PlayState extends MusicBeatState
 			setOnScripts('startedCountdown', true);
 			callOnScripts('onCountdownStarted');
 
+			if(practice != null) clearNotesBefore(practice.start - 350);
 			var swagCounter:Int = 0;
 			if (startOnTime > 0) {
 				clearNotesBefore(startOnTime);
 				setSongTime(startOnTime - 350);
+				if(practice != null) showPracticeSection();
 				return true;
 			}
 			else if (skipCountdown)
@@ -1352,6 +1507,14 @@ class PlayState extends MusicBeatState
 		var oldNote:Note = null;
 		var sectionsData:Array<SwagSection> = PlayState.SONG.notes;
 		var ghostNotesCaught:Int = 0;
+		var notesByTime:Map<Int, Array<Note>> = [];
+		function addByTime(note:Note, time:Float)
+		{
+			var key:Int = Math.round(time);
+			var list:Array<Note> = notesByTime.get(key);
+			if(list == null) notesByTime.set(key, [note]);
+			else list.push(note);
+		}
 		var daBpm:Float = Conductor.bpm;
 	
 		for (section in sectionsData)
@@ -1373,9 +1536,11 @@ class PlayState extends MusicBeatState
 
 				if (i != 0) {
 					// CLEAR ANY POSSIBLE GHOST NOTES
-					for (evilNote in unspawnNotes) {
+					// Easy Engine: only the notes of the same time are checked, not all notes of the song
+					var sameTime:Array<Note> = notesByTime.get(Math.round(spawnTime));
+					if (sameTime != null) for (evilNote in sameTime.copy()) {
 						var matches: Bool = (noteColumn == evilNote.noteData && gottaHitNote == evilNote.mustPress && evilNote.noteType == noteType);
-						if (matches && Math.abs(spawnTime - evilNote.strumTime) < flixel.math.FlxMath.EPSILON) {
+						if (matches && Math.abs(spawnTime - (evilNote.strumTime - ClientPrefs.data.noteOffset)) < flixel.math.FlxMath.EPSILON && unspawnNotes.contains(evilNote)) {
 							if (evilNote.tail.length > 0)
 								for (tail in evilNote.tail)
 								{
@@ -1384,6 +1549,7 @@ class PlayState extends MusicBeatState
 								}
 							evilNote.destroy();
 							unspawnNotes.remove(evilNote);
+							sameTime.remove(evilNote);
 							ghostNotesCaught++;
 							//continue;
 						}
@@ -1400,6 +1566,7 @@ class PlayState extends MusicBeatState
 	
 				swagNote.scrollFactor.set();
 				unspawnNotes.push(swagNote);
+				addByTime(swagNote, spawnTime);
 
 				var curStepCrochet:Float = 60 / daBpm * 1000 / 4.0;
 				final roundSus:Int = Math.round(swagNote.sustainLength / curStepCrochet);
@@ -1417,6 +1584,7 @@ class PlayState extends MusicBeatState
 						sustainNote.scrollFactor.set();
 						sustainNote.parent = swagNote;
 						unspawnNotes.push(sustainNote);
+						addByTime(sustainNote, spawnTime + (curStepCrochet * susNote));
 						swagNote.tail.push(sustainNote);
 
 						sustainNote.correctionOffset = swagNote.height / 2;
@@ -1706,6 +1874,17 @@ class PlayState extends MusicBeatState
 
 		super.update(elapsed);
 
+		if(!paused)
+		{
+			statsTime += elapsed;
+			if(practice != null && !startingSong && !endingSong && Conductor.songPosition >= practice.end)
+			{
+				repeatPractice();
+				return;
+			}
+			if(FlxG.keys.justPressed.F6) reloadScripts();
+		}
+
 		setOnScripts('curDecStep', curDecStep);
 		setOnScripts('curDecBeat', curDecBeat);
 
@@ -1767,7 +1946,10 @@ class PlayState extends MusicBeatState
 			if(secondsTotal < 0) secondsTotal = 0;
 
 			if(ClientPrefs.data.timeBarType != 'Song Name')
-				timeTxt.text = FlxStringUtil.formatTime(secondsTotal, false);
+			{
+				var newTime:String = FlxStringUtil.formatTime(secondsTotal, false);
+				if(timeTxt.text != newTime) timeTxt.text = newTime;
+			}
 		}
 
 		if (camZooming)
@@ -1955,6 +2137,7 @@ class PlayState extends MusicBeatState
 
 	function openChartEditor()
 	{
+		practice = null;
 		canResync = false;
 		FlxG.camera.followLerp = 0;
 		persistentUpdate = false;
@@ -2393,6 +2576,11 @@ class PlayState extends MusicBeatState
 
 	public function finishSong(?ignoreNoteOffset:Bool = false):Void
 	{
+		if(practice != null)
+		{
+			repeatPractice();
+			return;
+		}
 		updateTime = false;
 		FlxG.sound.music.volume = 0;
 
@@ -2455,8 +2643,10 @@ class PlayState extends MusicBeatState
 			#if !switch
 			var percent:Float = ratingPercent;
 			if(Math.isNaN(percent)) percent = 0;
+			var oldScore:Int = Highscore.getScore(Song.loadedSongName, storyDifficulty);
 			Highscore.saveScore(Song.loadedSongName, songScore, storyDifficulty, percent);
 			#end
+			if(!cpuControlled && !practiceMode && !chartingMode) backend.GameStats.addSong(statsMod, SONG.song, percent, songHits, songMisses);
 			playbackRate = 1;
 
 			if (chartingMode)
@@ -2469,6 +2659,7 @@ class PlayState extends MusicBeatState
 			{
 				campaignScore += songScore;
 				campaignMisses += songMisses;
+				ResultsState.week.addSong(this);
 
 				storyPlaylist.remove(storyPlaylist[0]);
 
@@ -2479,7 +2670,14 @@ class PlayState extends MusicBeatState
 					#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
 					canResync = false;
-					MusicBeatState.switchState(new StoryMenuState());
+					if(ResultsState.isNeeded(this))
+					{
+						var weekData:WeekData = WeekData.getCurrentWeek();
+						ResultsState.week.title = weekData.storyName != null && weekData.storyName.length > 0 ? weekData.storyName : weekData.weekName;
+						ResultsState.week.oldScore = Highscore.getWeekScore(WeekData.getWeekFileName(), storyDifficulty);
+						MusicBeatState.switchState(new ResultsState(ResultsState.week, true));
+					}
+					else MusicBeatState.switchState(new StoryMenuState());
 
 					// if ()
 					if(!ClientPrefs.getGameplaySetting('practice') && !ClientPrefs.getGameplaySetting('botplay')) {
@@ -2513,11 +2711,19 @@ class PlayState extends MusicBeatState
 			else
 			{
 				trace('WENT BACK TO FREEPLAY??');
+				var result:ResultsState.SongResult = null;
+				if(ResultsState.isNeeded(this))
+				{
+					result = new ResultsState.SongResult();
+					result.title = SONG.song;
+					result.oldScore = oldScore;
+					result.addSong(this);
+				}
 				Mods.loadTopMod();
 				#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
 				canResync = false;
-				MusicBeatState.switchState(new FreeplayState());
+				MusicBeatState.switchState(result != null ? new ResultsState(result) : new FreeplayState());
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				changedDifficulty = false;
 			}
@@ -2561,6 +2767,81 @@ class PlayState extends MusicBeatState
 			Paths.image(uiFolder + rating.image + uiPostfix);
 		for (i in 0...10)
 			Paths.image(uiFolder + 'num' + i + uiPostfix);
+		getComboAtlas(uiFolder);
+	}
+
+	// Easy Engine: "sick", "good" and the digits are put on one picture, then the video card draws all of them together
+	static var comboAtlasKey(get, never):String;
+	static function get_comboAtlasKey():String
+		return 'easyCombo|' + Mods.currentModDirectory + '|' + ClientPrefs.data.language + '|' + uiPrefix + '|' + uiPostfix;
+
+	function getComboAtlas(uiFolder:String):FlxAtlasFrames
+	{
+		var key:String = comboAtlasKey + '|' + uiFolder;
+		if(Paths.currentTrackedAssets.exists(key))
+		{
+			var ready:FlxAtlasFrames = FlxAtlasFrames.findFrame(Paths.currentTrackedAssets.get(key));
+			if(ready != null) return ready;
+		}
+
+		var names:Array<String> = ['combo'];
+		for (rating in ratingsData) if(!names.contains(rating.image)) names.push(rating.image);
+		for (i in 0...10) names.push('num' + i);
+
+		var pictures:Array<{name:String, bitmap:openfl.display.BitmapData, x:Int, y:Int}> = [];
+		var x:Int = 0;
+		var y:Int = 0;
+		var line:Int = 0;
+		var full:Int = 1;
+		for (name in names)
+		{
+			var file:String = Paths.getPath(Language.getFileTranslation('images/' + uiFolder + name + uiPostfix) + '.png', IMAGE);
+			if(!FileSystem.exists(file)) continue;
+			var bitmap = openfl.display.BitmapData.fromFile(file);
+			if(bitmap == null || bitmap.width > 2000 || bitmap.height > 1000) continue; // such a picture is drawn as before
+
+			if(x + bitmap.width + 4 > 2048)
+			{
+				x = 0;
+				y += line;
+				line = 0;
+			}
+			pictures.push({name: name, bitmap: bitmap, x: x + 2, y: y + 2});
+			x += bitmap.width + 4;
+			if(x > full) full = x;
+			if(bitmap.height + 4 > line) line = bitmap.height + 4;
+		}
+
+		var all = new openfl.display.BitmapData(full, y + line + 1, true, 0);
+		for (picture in pictures)
+			all.copyPixels(picture.bitmap, picture.bitmap.rect, new openfl.geom.Point(picture.x, picture.y));
+
+		var frames:FlxAtlasFrames = new FlxAtlasFrames(Paths.cacheBitmap(key, all));
+		for (picture in pictures)
+		{
+			frames.addAtlasFrame(flixel.math.FlxRect.get(picture.x, picture.y, picture.bitmap.width, picture.bitmap.height),
+				FlxPoint.get(picture.bitmap.width, picture.bitmap.height), FlxPoint.get(), picture.name);
+			picture.bitmap.dispose();
+		}
+		return frames;
+	}
+
+	function loadCombo(spr:FlxSprite, uiFolder:String, name:String):FlxSprite
+	{
+		var atlas:FlxAtlasFrames = getComboAtlas(uiFolder);
+		if(!atlas.exists(name)) return spr.loadGraphic(Paths.image(uiFolder + name + uiPostfix));
+
+		spr.frames = atlas;
+		spr.animation.frameName = name;
+		spr.updateHitbox();
+		return spr;
+	}
+
+	// the used pictures stayed in the group till the end of the song, so it became slower with every hit
+	function removeCombo(spr:FlxSprite)
+	{
+		if(comboGroup != null && comboGroup.group != null && comboGroup.members.contains(spr)) comboGroup.remove(spr, true);
+		spr.destroy();
 	}
 
 	private function popUpScore(note:Note = null):Void
@@ -2613,7 +2894,7 @@ class PlayState extends MusicBeatState
 			antialias = !isPixelStage;
 		}
 
-		rating.loadGraphic(Paths.image(uiFolder + daRating.image + uiPostfix));
+		loadCombo(rating, uiFolder, daRating.image);
 		rating.screenCenter();
 		rating.x = placement - 40;
 		rating.y -= 60;
@@ -2625,7 +2906,7 @@ class PlayState extends MusicBeatState
 		rating.y -= ClientPrefs.data.comboOffset[1];
 		rating.antialiasing = antialias;
 
-		var comboSpr:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiFolder + 'combo' + uiPostfix));
+		var comboSpr:FlxSprite = loadCombo(new FlxSprite(), uiFolder, 'combo');
 		comboSpr.screenCenter();
 		comboSpr.x = placement;
 		comboSpr.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
@@ -2660,7 +2941,7 @@ class PlayState extends MusicBeatState
 		var separatedScore:String = Std.string(combo).lpad('0', 3);
 		for (i in 0...separatedScore.length)
 		{
-			var numScore:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiFolder + 'num' + Std.parseInt(separatedScore.charAt(i)) + uiPostfix));
+			var numScore:FlxSprite = loadCombo(new FlxSprite(), uiFolder, 'num' + Std.parseInt(separatedScore.charAt(i)));
 			numScore.screenCenter();
 			numScore.x = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
 			numScore.y += 80 - ClientPrefs.data.comboOffset[3];
@@ -2682,7 +2963,7 @@ class PlayState extends MusicBeatState
 			FlxTween.tween(numScore, {alpha: 0}, 0.2 / playbackRate, {
 				onComplete: function(tween:FlxTween)
 				{
-					numScore.destroy();
+					removeCombo(numScore);
 				},
 				startDelay: Conductor.crochet * 0.002 / playbackRate
 			});
@@ -2698,8 +2979,8 @@ class PlayState extends MusicBeatState
 		FlxTween.tween(comboSpr, {alpha: 0}, 0.2 / playbackRate, {
 			onComplete: function(tween:FlxTween)
 			{
-				comboSpr.destroy();
-				rating.destroy();
+				removeCombo(comboSpr);
+				removeCombo(rating);
 			},
 			startDelay: Conductor.crochet * 0.002 / playbackRate
 		});
@@ -3108,6 +3389,7 @@ class PlayState extends MusicBeatState
 			{
 				combo++;
 				if(combo > 9999) combo = 9999;
+			if(combo > maxCombo) maxCombo = combo;
 				popUpScore(note);
 			}
 			var gainHealth:Bool = true; // prevent health gain, *if* sustains are treated as a singular note
@@ -3161,7 +3443,13 @@ class PlayState extends MusicBeatState
 		grpNoteSplashes.add(splash);
 	}
 
+	var statsMod:String = '';
+	var statsTime:Float = 0;
 	override function destroy() {
+		isCreating = false;
+		backend.GameStats.addTime(statsMod, SONG.song, statsTime);
+		backend.GameStats.flush();
+		LoadingState.saveMemory();
 		if (psychlua.CustomSubstate.instance != null)
 		{
 			closeSubState();
@@ -3205,7 +3493,7 @@ class PlayState extends MusicBeatState
 
 		FlxG.camera.setFilters([]);
 
-		#if FLX_PITCH FlxG.sound.music.pitch = 1; #end
+		#if FLX_PITCH if(FlxG.sound.music != null) FlxG.sound.music.pitch = 1; #end
 		FlxG.animationTimeScale = 1;
 
 		Note.globalRgbShaders = [];
@@ -3270,7 +3558,7 @@ class PlayState extends MusicBeatState
 	public function playerDance():Void
 	{
 		var anim:String = boyfriend.getAnimationName();
-		if(boyfriend.holdTimer > Conductor.stepCrochet * (0.0011 #if FLX_PITCH / FlxG.sound.music.pitch #end) * boyfriend.singDuration && anim.startsWith('sing') && !anim.endsWith('miss'))
+		if(boyfriend.holdTimer > Conductor.stepCrochet * (0.0011 / playbackRate) * boyfriend.singDuration && anim.startsWith('sing') && !anim.endsWith('miss'))
 			boyfriend.dance();
 	}
 
@@ -3465,6 +3753,7 @@ class PlayState extends MusicBeatState
 
 	public function setOnScripts(variable:String, arg:Dynamic, exclusions:Array<String> = null) {
 		if(exclusions == null) exclusions = [];
+		scriptValues.set(variable, arg);
 		setOnLuas(variable, arg, exclusions);
 		setOnHScript(variable, arg, exclusions);
 	}

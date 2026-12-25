@@ -31,6 +31,18 @@ class CoolUtil
 		}
 		return version;
 	}
+	// these three are used by scripts of Codename Engine mods
+	public static function flxeaseFromString(ease:String, ?suffix:String = ''):Float->Float
+	{
+		if(ease == null || ease == 'linear') return flixel.tweens.FlxEase.linear;
+		var func:Dynamic = Reflect.field(flixel.tweens.FlxEase, ease + (suffix != null ? suffix : ''));
+		return func != null ? func : flixel.tweens.FlxEase.linear;
+	}
+	public static function getFPSRatio(ratio:Float):Float
+		return FlxMath.bound(ratio * 60 * FlxG.elapsed, 0, 1);
+	public static function fpsLerp(from:Float, to:Float, ratio:Float):Float
+		return FlxMath.lerp(from, to, getFPSRatio(ratio));
+
 	inline public static function quantize(f:Float, snap:Float){
 		// changed so this actually works lol
 		var m:Float = Math.fround(f * snap);
@@ -84,12 +96,13 @@ class CoolUtil
 
 	inline public static function dominantColor(sprite:flixel.FlxSprite):Int
 	{
+		var pixels = Paths.getPixels(sprite);
 		var countByColor:Map<Int, Int> = [];
 		for(col in 0...sprite.frameWidth)
 		{
 			for(row in 0...sprite.frameHeight)
 			{
-				var colorOfThisPixel:FlxColor = sprite.pixels.getPixel32(col, row);
+				var colorOfThisPixel:FlxColor = pixels.getPixel32(col, row);
 				if(colorOfThisPixel.alphaFloat > 0.05)
 				{
 					colorOfThisPixel = FlxColor.fromRGB(colorOfThisPixel.red, colorOfThisPixel.green, colorOfThisPixel.blue, 255);
@@ -162,7 +175,7 @@ class CoolUtil
 	inline public static function getSavePath():String {
 		final company:String = FlxG.stage.application.meta.get('company');
 		// #if (flixel < "5.0.0") return company; #else
-		return '${company}/${flixel.util.FlxSave.validate(FlxG.stage.application.meta.get('file'))}';
+		return '${company}/${flixel.util.FlxSave.validate(FlxG.stage.application.meta.get('file'))}' + (EasyMods.hasArg('-testsave') ? 'Test' : '');
 		// #end
 	}
 

@@ -52,8 +52,20 @@ class FreeplayState extends MusicBeatState
 
 	var player:MusicPlayer;
 
+	// Easy Engine: search and favorites
+	var allSongs:Array<SongMetadata> = [];
+	private static var lastSong:String = null; // the list can have another order next time
+	var stars:Array<FlxSprite> = [];
+	var searching:Bool = false;
+	var searchText:String = '';
+	var searchBG:FlxSprite;
+	var searchLabel:FlxText;
+	var searchTime:Float = 0;
+	var eraseTime:Float = 0;
+
 	override function create()
 	{
+		PlayState.practice = null;
 		//Paths.clearStoredMemory();
 		//Paths.clearUnusedMemory();
 		
@@ -65,6 +77,12 @@ class FreeplayState extends MusicBeatState
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Menus", null);
 		#end
+
+		if(WeekData.weeksList.length < 1 && WeekData.onlyModSongs())
+		{
+			showEmpty();
+			return;
+		}
 
 		if(WeekData.weeksList.length < 1)
 		{
@@ -102,6 +120,13 @@ class FreeplayState extends MusicBeatState
 			}
 		}
 		Mods.loadTopMod();
+		if(songs.length < 1)
+		{
+			showEmpty();
+			return;
+		}
+		allSongs = songs;
+		songs = sortSongs(allSongs);
 
 		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
@@ -132,12 +157,24 @@ class FreeplayState extends MusicBeatState
 			// using a FlxGroup is too much fuss!
 			iconArray.push(icon);
 			add(icon);
+			songs[i].text = songText;
+			songs[i].icon = icon;
 
 			// songText.x += 40;
 			// DONT PUT X IN THE FIRST PARAMETER OF new ALPHABET() !!
 			// songText.screenCenter(X);
 		}
 		WeekData.setDirectoryFromWeek();
+
+		for (i in 0..._drawDistance * 2 + 1)
+		{
+			var star:FlxSprite = new FlxSprite().loadGraphic(getStar());
+			star.antialiasing = ClientPrefs.data.antialiasing;
+			star.scrollFactor.set();
+			star.visible = false;
+			stars.push(star);
+			add(star);
+		}
 
 		scoreText = new FlxText(FlxG.width * 0.7, 5, 0, "", 32);
 		scoreText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
@@ -164,6 +201,7 @@ class FreeplayState extends MusicBeatState
 		missingText.visible = false;
 		add(missingText);
 
+		for (i => song in songs) if(song.getKey() == lastSong) curSelected = i;
 		if(curSelected >= songs.length) curSelected = 0;
 		bg.color = songs[curSelected].color;
 		intendedColor = bg.color;
@@ -175,13 +213,23 @@ class FreeplayState extends MusicBeatState
 		bottomBG.alpha = 0.6;
 		add(bottomBG);
 
-		var leText:String = Language.getPhrase("freeplay_tip", "Press SPACE to listen to the Song / Press CTRL to open the Gameplay Changers Menu / Press RESET to Reset your Score and Accuracy.");
+		var leText:String = Language.getPhrase("freeplay_tip_easy", "SPACE - Listen / TAB - Search / F - Favorite / CTRL - Gameplay Changers / RESET - Reset your Score");
 		bottomString = leText;
 		var size:Int = 16;
 		bottomText = new FlxText(bottomBG.x, bottomBG.y + 4, FlxG.width, leText, size);
 		bottomText.setFormat(Paths.font("vcr.ttf"), size, FlxColor.WHITE, CENTER);
 		bottomText.scrollFactor.set();
 		add(bottomText);
+
+		searchBG = new FlxSprite(12, 44).makeGraphic(1, 1, 0xFF0E1F16);
+		searchBG.alpha = 0.9;
+		searchBG.origin.set(0, 0);
+		searchBG.visible = false;
+		add(searchBG);
+		searchLabel = new FlxText(26, 54, 0, '', 26);
+		searchLabel.setFormat(Paths.font('vcr.ttf'), 26, 0xFFF2FFF5, LEFT);
+		searchLabel.visible = false;
+		add(searchLabel);
 		
 		player = new MusicPlayer(this);
 		add(player);
@@ -189,6 +237,16 @@ class FreeplayState extends MusicBeatState
 		changeSelection();
 		updateTexts();
 		super.create();
+	}
+
+	function showEmpty()
+	{
+		FlxTransitionableState.skipNextTransIn = true;
+		persistentUpdate = false;
+		WeekData.weeksList = []; // nothing to update here
+		MusicBeatState.switchState(new states.ErrorState(Language.getPhrase('mod_no_freeplay', 'This mod has no songs for Freeplay.\n\nENTER - Story Mode\nESC - Back'),
+			function() MusicBeatState.switchState(new StoryMenuState()),
+			function() MusicBeatState.switchState(new MainMenuState())));
 	}
 
 	override function closeSubState()
@@ -205,8 +263,147 @@ class FreeplayState extends MusicBeatState
 
 	function weekIsLocked(name:String):Bool
 	{
-		var leWeek:WeekData = WeekData.weeksLoaded.get(name);
-		return (!leWeek.startUnlocked && leWeek.weekBefore.length > 0 && (!StoryMenuState.weekCompleted.exists(leWeek.weekBefore) || !StoryMenuState.weekCompleted.get(leWeek.weekBefore)));
+		return WeekData.isLocked(name);
+	}
+
+	// ---------------- SEARCH AND FAVORITES ----------------
+	static function isFavorite(song:SongMetadata):Bool
+		return ClientPrefs.data.favoriteSongs.contains(song.getKey());
+
+	/** Favorites are always first */
+	static function sortSongs(list:Array<SongMetadata>):Array<SongMetadata>
+		return [for (song in list) if(isFavorite(song)) song].concat([for (song in list) if(!isFavorite(song)) song]);
+
+	static function simplify(text:String):String
+		return text.toLowerCase().replace('-', '').replace(' ', '').replace('_', '');
+
+	/** Shows only these songs, the selected one stays selected if it is there */
+	function setList(list:Array<SongMetadata>)
+	{
+		var current:SongMetadata = songs[curSelected];
+		for (song in songs)
+		{
+			song.text.visible = song.text.active = false;
+			song.icon.visible = song.icon.active = false;
+		}
+		songs = list;
+		_lastVisibles = [];
+		instPlaying = -1;
+		iconArray = [for (song in songs) song.icon];
+		grpSongs.clear();
+		for (i => song in songs)
+		{
+			song.text.targetY = i;
+			grpSongs.add(song.text);
+		}
+		curSelected = Std.int(Math.max(0, songs.indexOf(current)));
+		lerpSelected = curSelected;
+		changeSelection(0, false);
+	}
+
+	function toggleFavorite()
+	{
+		var key:String = songs[curSelected].getKey();
+		if(!ClientPrefs.data.favoriteSongs.remove(key)) ClientPrefs.data.favoriteSongs.push(key);
+		ClientPrefs.saveSettings();
+		FlxG.sound.play(Paths.sound(isFavorite(songs[curSelected]) ? 'confirmMenu' : 'cancelMenu'), 0.4);
+		setList(sortSongs(songs));
+	}
+
+	function setSearch(value:Bool)
+	{
+		searching = value;
+		searchBG.visible = searchLabel.visible = value;
+		ClientPrefs.toggleVolumeKeys(!value); // 0, - and + are a part of the text
+		var window = FlxG.stage.application.window;
+		window.onTextInput.remove(onSearchInput);
+		if(value)
+		{
+			searchText = '';
+			window.textInputEnabled = true;
+			window.onTextInput.add(onSearchInput);
+			updateSearchLabel(true);
+		}
+		else window.textInputEnabled = false;
+	}
+
+	function onSearchInput(text:String)
+	{
+		if(!searching || searchText.length + text.length > 30) return;
+		searchText += text;
+		findSongs();
+	}
+
+	function findSongs()
+	{
+		var wanted:String = simplify(searchText);
+		var found:Array<SongMetadata> = [for (song in sortSongs(allSongs)) if(simplify(song.songName).contains(wanted)) song];
+		if(found.length > 0) setList(found); // the last list stays when there is nothing
+		updateSearchLabel(found.length > 0);
+	}
+
+	var searchFound:Bool = true;
+	function updateSearchLabel(found:Bool)
+	{
+		searchFound = found;
+		searchLabel.color = found ? 0xFFF2FFF5 : 0xFFFF7A7A;
+		searchLabel.text = Language.getPhrase('freeplay_search', 'Search: {1}', [searchText + (searchTime % 1 < 0.5 ? '_' : ' ')])
+			+ (found ? '' : '  ' + Language.getPhrase('freeplay_search_none', '(nothing)'));
+		searchBG.scale.set(Math.max(420, searchLabel.width + 28), 50);
+	}
+
+	/** true when a song is chosen */
+	function updateSearch(elapsed:Float):Bool
+	{
+		searchTime += elapsed;
+		updateSearchLabel(searchFound);
+
+		if(FlxG.keys.pressed.BACKSPACE && searchText.length > 0)
+		{
+			eraseTime += elapsed;
+			if(FlxG.keys.justPressed.BACKSPACE || eraseTime > 0.45)
+			{
+				if(!FlxG.keys.justPressed.BACKSPACE) eraseTime -= 0.05;
+				searchText = searchText.substr(0, searchText.length - 1);
+				findSongs();
+			}
+		}
+		else eraseTime = 0;
+
+		if(FlxG.keys.justPressed.UP) changeSelection(-1);
+		else if(FlxG.keys.justPressed.DOWN) changeSelection(1);
+		else if(FlxG.mouse.wheel != 0) changeSelection(-FlxG.mouse.wheel);
+		if(FlxG.keys.justPressed.LEFT || FlxG.keys.justPressed.RIGHT)
+		{
+			changeDiff(FlxG.keys.justPressed.LEFT ? -1 : 1);
+			_updateSongLastDifficulty();
+		}
+
+		if(FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.TAB)
+		{
+			setSearch(false);
+			setList(sortSongs(allSongs));
+			FlxG.sound.play(Paths.sound('cancelMenu'), 0.6);
+		}
+		else if(FlxG.keys.justPressed.ENTER && searchFound)
+		{
+			setSearch(false);
+			return true;
+		}
+		return false;
+	}
+
+	static function getStar():flixel.graphics.FlxGraphic
+	{
+		var canvas:FlxSprite = new FlxSprite().makeGraphic(64, 64, FlxColor.TRANSPARENT, false, 'easyStar');
+		var points:Array<FlxPoint> = [for (i in 0...10)
+		{
+			var radius:Float = i % 2 == 0 ? 28 : 12.5;
+			var angle:Float = Math.PI * (i / 5 - 0.5);
+			new FlxPoint(32 + Math.cos(angle) * radius, 33 + Math.sin(angle) * radius);
+		}];
+		flixel.util.FlxSpriteUtil.drawPolygon(canvas, points, 0xFFC6FF4A, {thickness: 5, color: 0xFF0E1F16});
+		return canvas.graphic;
 	}
 
 	var instPlaying:Int = -1;
@@ -240,6 +437,29 @@ class FreeplayState extends MusicBeatState
 
 		var shiftMult:Int = 1;
 		if(FlxG.keys.pressed.SHIFT) shiftMult = 3;
+
+		var chosen:Bool = false;
+		if(searching)
+		{
+			scoreText.text = Language.getPhrase('personal_best', 'PERSONAL BEST: {1} ({2}%)', [lerpScore, ratingSplit.join('.')]);
+			positionHighscore();
+			chosen = updateSearch(elapsed);
+			if(!chosen)
+			{
+				updateTexts(elapsed);
+				super.update(elapsed);
+				return;
+			}
+		}
+		else if(!player.playingMusic && FlxG.keys.justPressed.TAB)
+		{
+			setSearch(true);
+			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
+			updateTexts(elapsed);
+			super.update(elapsed);
+			return;
+		}
+		else if(!player.playingMusic && FlxG.keys.justPressed.F) toggleFavorite();
 
 		if (!player.playingMusic)
 		{
@@ -403,7 +623,7 @@ class FreeplayState extends MusicBeatState
 				player.pauseOrResume(!player.playing);
 			}
 		}
-		else if (controls.ACCEPT && !player.playingMusic)
+		else if ((controls.ACCEPT || chosen) && !player.playingMusic)
 		{
 			persistentUpdate = false;
 			var songLowercase:String = Paths.formatToSongPath(songs[curSelected].songName);
@@ -425,7 +645,7 @@ class FreeplayState extends MusicBeatState
 				if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
 				else errorStr += '\n\n' + e.stack;
 
-				missingText.text = 'ERROR WHILE LOADING CHART:\n$errorStr';
+				missingText.text = Language.getPhrase('chart_load_error', 'ERROR WHILE LOADING CHART:') + '\n$errorStr';
 				missingText.screenCenter(Y);
 				missingText.visible = true;
 				missingTextBG.visible = true;
@@ -518,6 +738,7 @@ class FreeplayState extends MusicBeatState
 		curSelected = FlxMath.wrap(curSelected + change, 0, songs.length-1);
 		_updateSongLastDifficulty();
 		if(playSound) FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
+		lastSong = songs[curSelected].getKey();
 
 		var newColor:Int = songs[curSelected].color;
 		if(newColor != intendedColor)
@@ -595,10 +816,20 @@ class FreeplayState extends MusicBeatState
 			icon.visible = icon.active = true;
 			_lastVisibles.push(i);
 		}
+
+		for (num => star in stars)
+		{
+			var song:SongMetadata = num < _lastVisibles.length ? songs[_lastVisibles[num]] : null;
+			star.visible = song != null && isFavorite(song);
+			if(!star.visible) continue;
+			star.setPosition(song.text.x + song.text.width + 118, song.text.y - 38); // the corner of the icon
+			star.alpha = song.text.alpha;
+		}
 	}
 
 	override function destroy():Void
 	{
+		if(searching) setSearch(false);
 		super.destroy();
 
 		FlxG.autoPause = ClientPrefs.data.autoPause;
@@ -615,6 +846,10 @@ class SongMetadata
 	public var color:Int = -7179779;
 	public var folder:String = "";
 	public var lastDifficulty:String = null;
+	public var text:Alphabet;
+	public var icon:HealthIcon;
+
+	public function getKey():String return folder + '|' + songName;
 
 	public function new(song:String, week:Int, songCharacter:String, color:Int)
 	{

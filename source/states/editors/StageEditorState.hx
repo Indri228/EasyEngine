@@ -64,6 +64,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 	var selectionSprites:FlxSpriteGroup = new FlxSpriteGroup();
 	override function create()
 	{
+		EasyUI.begin();
 		Paths.clearStoredMemory();
 		Paths.clearUnusedMemory();
 
@@ -108,10 +109,41 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		updateSpriteList();
 
 		addHelpScreen();
+		dressEditor();
 		FlxG.mouse.visible = true;
 		animationEditor = new StageEditorAnimationSubstate();
 
 		super.create();
+	}
+
+	// Easy Engine look
+	function dressEditor()
+	{
+		EasyUI.dress(cast members, [createPopup, gf, dad, boyfriend, selectionSprites]);
+		EasyUI.growDialog([for (member in createPopup.members) member]);
+		createPopup.members[0].color = EasyUI.DARK;
+		createPopup.members[0].alpha = 0.95;
+
+		UI_stagebox.setPosition(FlxG.width - UI_stagebox.bg.width - 15, 10);
+		UI_box.setPosition(FlxG.width - UI_box.bg.width - 15, UI_stagebox.y + UI_stagebox.bg.height + 8);
+		spriteListRadioGroup.space = 25; //the list has to fit on the screen
+		updateSpriteListRadio();
+
+		if(EasyMods.hasArg('-uitour')) // test key: shows the windows one by one
+		{
+			var steps:Array<Void->Void> = [
+				function() createPopup.visible = createPopup.active = true,
+				function() openSubState(new PreloadListSubState(null, [], ['images/test' => LOW_QUALITY])),
+				function() openSubState(new ExitConfirmationPrompt()),
+				function()
+				{
+					destroySubStates = false;
+					animationEditor.target = new StageEditorMetaSprite({type: 'animatedSprite', name: 'test'}, new ModchartSprite());
+					openSubState(animationEditor);
+				}
+			];
+			for (num => step in steps) new flixel.util.FlxTimer().start(6 + num * 2, function(_) step());
+		}
 	}
 
 	function loadJsonAssetDirectory()
@@ -233,23 +265,23 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		tipText.active = false;
 		add(tipText);
 
-		var targetTxt:FlxText = new FlxText(30, FlxG.height - 52, 300, 'Camera Target', 16);
+		var targetTxt:FlxText = new FlxText(30, FlxG.height - 54, 270, 'Camera Target', 16);
 		targetTxt.alignment = CENTER;
 		targetTxt.cameras = [camHUD];
 		targetTxt.scrollFactor.set();
 		targetTxt.active = false;
 		add(targetTxt);
 
-		focusRadioGroup = new PsychUIRadioGroup(targetTxt.x, FlxG.height - 24, ['dad', 'boyfriend', 'gf'], 10, 0, true);
+		focusRadioGroup = new PsychUIRadioGroup(targetTxt.x, FlxG.height - 28, ['dad', 'boyfriend', 'gf'], 10, 0, true);
 		focusRadioGroup.onClick = function() {
 			//trace('Changed focus to $target');
 			var point = focusOnTarget(focusRadioGroup.labels[focusRadioGroup.checked]);
 			camFollow.setPosition(point.x, point.y);
 			FlxG.camera.target = camFollow;
 		}
-		focusRadioGroup.radios[0].label = 'Opponent';
-		focusRadioGroup.radios[1].label = 'Boyfriend';
-		focusRadioGroup.radios[2].label = 'Girlfriend';
+		focusRadioGroup.radios[0].label = EasyUI.tr('Opponent');
+		focusRadioGroup.radios[1].label = EasyUI.tr('Boyfriend');
+		focusRadioGroup.radios[2].label = EasyUI.tr('Girlfriend');
 
 		for (radio in focusRadioGroup.radios)
 			radio.text.size = 11;
@@ -257,13 +289,13 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		focusRadioGroup.cameras = [camHUD];
 		add(focusRadioGroup);
 
-		lowQualityCheckbox = new PsychUICheckBox(FlxG.width - 240, FlxG.height - 36, 'Can see Low Quality Sprites?', 90);
+		lowQualityCheckbox = new PsychUICheckBox(FlxG.width - 345, FlxG.height - 40, 'Can see Low Quality Sprites?', 90);
 		lowQualityCheckbox.cameras = [camHUD];
 		lowQualityCheckbox.onClick = visibilityFilterUpdate;
 		lowQualityCheckbox.checked = false;
 		add(lowQualityCheckbox);
 
-		highQualityCheckbox = new PsychUICheckBox(FlxG.width - 120, FlxG.height - 36, 'Can see High Quality Sprites?', 90);
+		highQualityCheckbox = new PsychUICheckBox(FlxG.width - 175, FlxG.height - 40, 'Can see High Quality Sprites?', 90);
 		highQualityCheckbox.cameras = [camHUD];
 		highQualityCheckbox.onClick = visibilityFilterUpdate;
 		highQualityCheckbox.checked = true;
@@ -448,7 +480,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 	function showOutput(txt:String, isError:Bool = false)
 	{
 		outputTxt.color = isError ? FlxColor.RED : FlxColor.WHITE;
-		outputTxt.text = txt;
+		outputTxt.text = EasyUI.tr(txt);
 		outputTime = 3;
 		
 		if(isError) FlxG.sound.play(Paths.sound('cancelMenu'), 0.4);
@@ -548,11 +580,11 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 			switch(spr.type)
 			{
 				case 'gf':
-					nameList.push('- Girlfriend -');
+					nameList.push(EasyUI.tr('- Girlfriend -'));
 				case 'boyfriend':
-					nameList.push('- Boyfriend -');
+					nameList.push(EasyUI.tr('- Boyfriend -'));
 				case 'dad':
-					nameList.push('- Opponent -');
+					nameList.push(EasyUI.tr('- Opponent -'));
 				default:
 					nameList.push(spr.name);
 			}
@@ -570,7 +602,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		}
 
 		final maxNum:Int = 19;
-		spriteList_box.resize(250, Std.int(Math.min(maxNum, spriteListRadioGroup.labels.length) * 25 + 35));
+		spriteList_box.resize(Std.int(250 * EasyUI.SCALE), Std.int(Math.max(6, Math.min(maxNum, spriteListRadioGroup.labels.length)) * spriteListRadioGroup.space + spriteList_box.tabHeight + 20));
 	}
 
 	function editorUI()
@@ -811,7 +843,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 				{
 					if (selected != basic && basic.name == changedName)
 					{
-						showOutput('Name "$changedName" is already in use!', true);
+						showOutput(EasyUI.tr('Name "{1}" is already in use!', [changedName]), true);
 						return;
 					}
 				}
@@ -1045,7 +1077,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 					Reflect.setField(stageJson.preload, key, value);
 				}
 				unsavedProgress = true;
-				showOutput('Saved new Preload List with $len files/folders!');
+				showOutput(EasyUI.tr('Saved new Preload List with {1} files/folders!', [len]));
 			}, lockedList, currentMap));
 		});
 
@@ -1227,7 +1259,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		// Texts/Input Texts
 		colorInputText.text = selected.color;
 		nameInputText.text = selected.name;
-		imgTxt.text = 'Image: ' + selected.image;
+		imgTxt.text = EasyUI.tr('Image: ') + selected.image;
 
 		// Steppers
 		if (selected.type != 'square')
@@ -1723,9 +1755,9 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 			createPopup.visible = createPopup.active = false;
 			#if MODS_ALLOWED
 			var modFolder:String = (Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0) ? Paths.mods('${Mods.currentModDirectory}/images/') : Paths.mods('images/');
-			openSubState(new BasePrompt(480, 160, 'This file is not inside Psych Engine.', function(state:BasePrompt)
+			openSubState(new BasePrompt(480, 160, 'This file is not inside the engine.', function(state:BasePrompt)
 			{
-				var txt:FlxText = new FlxText(0, state.bg.y + 60, 460, 'Copy to: "$modFolder"?', 11);
+				var txt:FlxText = new FlxText(0, state.bg.y + 60, 460, EasyUI.tr('Copy to: "{1}"?', [modFolder]), 11);
 				txt.alignment = CENTER;
 				txt.screenCenter(X);
 				txt.cameras = state.cameras;
@@ -2016,6 +2048,7 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 		UI_animationbox.scrollFactor.set();
 		add(UI_animationbox);
 		addAnimationsUI();
+		EasyUI.growBox(UI_animationbox);
 
 		openCallback = function()
 		{
@@ -2089,7 +2122,7 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 			var anim:AnimArray = target.animations[curAnim];
 			if(anim == null) return;
 
-			mainAnimTxt.text = 'Main Anim.: ${anim.anim}';
+			mainAnimTxt.text = EasyUI.tr('Main Anim.: ') + anim.anim;
 			target.firstAnimation = anim.anim;
 		});
 		tab_group.add(mainAnimTxt);
@@ -2206,12 +2239,12 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 			if(target.firstAnimation == null || !target.sprite.animation.exists(target.firstAnimation))
 				target.firstAnimation = target.animations[0].anim;
 
-			mainAnimTxt.text = 'Main Anim.: ${target.firstAnimation}';
+			mainAnimTxt.text = EasyUI.tr('Main Anim.: ') + target.firstAnimation;
 		}
 		else
 		{
 			target.firstAnimation = null;
-			mainAnimTxt.text = '(No Main Animation)';
+			mainAnimTxt.text = EasyUI.tr('(No Main Animation)');
 		}
 
 		for (num => anim in target.animations)
@@ -2224,9 +2257,9 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 			if(anim.offsets != null)
 				text.text = '${anim.anim}: ${spr.animOffsets.get(anim.anim)}';
 			else
-				text.text = '${anim.anim}: No offsets';
+				text.text = '${anim.anim}: ' + EasyUI.tr('No offsets');
 
-			text.setFormat(null, 16, FlxColor.WHITE, LEFT, OUTLINE_FAST, FlxColor.BLACK);
+			text.setFormat(Paths.font('vcr.ttf'), 16, FlxColor.WHITE, LEFT, OUTLINE_FAST, FlxColor.BLACK);
 			text.scrollFactor.set();
 			text.borderSize = 1;
 			animsTxtGroup.add(text);
@@ -2238,7 +2271,7 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 	function reloadAnimationDropDown() {
 		var animList:Array<String> = [];
 		for (anim in target.animations) animList.push(anim.anim);
-		if(animList.length < 1) animList.push('NO ANIMATIONS'); //Prevents crash
+		if(animList.length < 1) animList.push(EasyUI.tr('NO ANIMATIONS')); //Prevents crash
 
 		animationDropDown.list = animList;
 	}
@@ -2349,7 +2382,7 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate {
 				target.animations[curAnim].offsets = null;
 				spr.animOffsets.remove(anim);
 				spr.updateHitbox();
-				animsTxtGroup.members[curAnim].text = '${anim}: No offsets';
+				animsTxtGroup.members[curAnim].text = '${anim}: ' + EasyUI.tr('No offsets');
 			}
 			
 			if(changedOffset)

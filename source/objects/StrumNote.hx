@@ -63,6 +63,23 @@ class StrumNote extends FlxSprite
 		playAnim('static');
 	}
 
+	// the arrows with different colors are drawn together, it is much faster
+	@:noCompletion
+	override function drawComplex(camera:flixel.FlxCamera):Void
+	{
+		var own = shader;
+		if(!shaders.RGBBatchShader.canUse(own))
+		{
+			super.drawComplex(camera);
+			return;
+		}
+
+		shaders.RGBBatchShader.current = cast own;
+		@:bypassAccessor shader = shaders.RGBBatchShader.shared;
+		super.drawComplex(camera);
+		@:bypassAccessor shader = own;
+	}
+
 	public function reloadNote()
 	{
 		var lastAnim:String = null;

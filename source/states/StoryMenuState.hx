@@ -45,6 +45,7 @@ class StoryMenuState extends MusicBeatState
 
 	override function create()
 	{
+		PlayState.practice = null;
 		Paths.clearStoredMemory();
 		Paths.clearUnusedMemory();
 
@@ -56,6 +57,16 @@ class StoryMenuState extends MusicBeatState
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Menus", null);
 		#end
+
+		if(WeekData.weeksList.length < 1 && WeekData.onlyModSongs())
+		{
+			FlxTransitionableState.skipNextTransIn = true;
+			persistentUpdate = false;
+			MusicBeatState.switchState(new states.ErrorState(Language.getPhrase('mod_no_story', 'This mod has no Story Mode.\n\nENTER - Its songs in Freeplay\nESC - Back'),
+				function() MusicBeatState.switchState(new FreeplayState()),
+				function() MusicBeatState.switchState(new MainMenuState())));
+			return;
+		}
 
 		if(WeekData.weeksList.length < 1)
 		{
@@ -322,6 +333,7 @@ class StoryMenuState extends MusicBeatState
 				Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + diffic, PlayState.storyPlaylist[0].toLowerCase());
 				PlayState.campaignScore = 0;
 				PlayState.campaignMisses = 0;
+				ResultsState.week = new ResultsState.SongResult();
 			}
 			catch(e:Dynamic)
 			{
@@ -456,8 +468,7 @@ class StoryMenuState extends MusicBeatState
 	}
 
 	function weekIsLocked(name:String):Bool {
-		var leWeek:WeekData = WeekData.weeksLoaded.get(name);
-		return (!leWeek.startUnlocked && leWeek.weekBefore.length > 0 && (!weekCompleted.exists(leWeek.weekBefore) || !weekCompleted.get(leWeek.weekBefore)));
+		return WeekData.isLocked(name);
 	}
 
 	function updateText()

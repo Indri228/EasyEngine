@@ -324,6 +324,7 @@ class TitleState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
+		#if CHECK_FOR_UPDATES substates.OutdatedSubState.check(); #end
 		if (FlxG.sound.music != null)
 			Conductor.songPosition = FlxG.sound.music.time;
 		// FlxG.watch.addQuick('amp', FlxG.sound.music.amplitude);

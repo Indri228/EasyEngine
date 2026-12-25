@@ -135,7 +135,7 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 										preloadList.set(pathStr, LOW_QUALITY|HIGH_QUALITY);
 										preloadListKeys.push(pathStr);
 										radioGrp.labels = preloadListKeys;
-										showOutput('File added to preload: $pathStr');
+										showOutput(EasyUI.tr('File added to preload: {1}', [pathStr]));
 									}
 									else showOutput('File is already preloaded automatically!', true);
 									return;
@@ -146,7 +146,7 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 						showOutput('File must be inside assets/mods folder!', true);
 				}
 			}
-			else showOutput('File is not inside Psych Engine\'s folder!', true);
+			else showOutput('File is not inside the folder of the engine!', true);
 		}
 
 		var loadFileBtn:PsychUIButton = new PsychUIButton(0, bg.y + bg.height - 40, 'Load File', function()
@@ -165,7 +165,7 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 					case 'png', 'ogg':
 						addToList(path, false);
 					default:
-						showOutput('Unsupported Extension: $ext', true);
+						showOutput(EasyUI.tr('Unsupported Extension: {1}', [ext]), true);
 				}
 			});
 		});
@@ -202,6 +202,13 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 		add(saveBtn);
 
 		updateButtons();
+		if(EasyUI.active)
+		{
+			EasyUI.growDialog([for (member in members) if(member != outputTxt) member]);
+			EasyUI.dress([outputTxt]);
+			bg.color = EasyUI.DARK;
+			bg.alpha = 0.95;
+		}
 		super.create();
 	}
 
@@ -265,7 +272,7 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 	function showOutput(txt:String, isError:Bool = false)
 	{
 		outputTxt.color = isError ? FlxColor.RED : FlxColor.WHITE;
-		outputTxt.text = txt;
+		outputTxt.text = EasyUI.tr(txt);
 		outputTime = 3;
 		
 		if(isError) FlxG.sound.play(Paths.sound('cancelMenu'), 0.4);

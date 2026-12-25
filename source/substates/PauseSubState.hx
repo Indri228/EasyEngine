@@ -47,6 +47,9 @@ class PauseSubState extends MusicBeatSubstate
 			menuItemsOG.insert(5 + num, 'Toggle Botplay');
 		} else if(PlayState.instance.practiceMode && !PlayState.instance.startingSong)
 			menuItemsOG.insert(3, 'Skip Time');
+		var place:Int = menuItemsOG.indexOf('Restart Song') + 1;
+		menuItemsOG.insert(place, 'Practice Section');
+		if(PlayState.practice != null) menuItemsOG.insert(place, 'Stop Practice');
 		menuItems = menuItemsOG;
 
 		for (i in 0...Difficulty.list.length) {
@@ -169,6 +172,8 @@ class PauseSubState extends MusicBeatSubstate
 			return;
 		}
 
+		if(FlxG.keys.justPressed.F1 && backend.ScriptErrors.list.length > 0) openSubState(new ScriptErrorsSubState());
+
 		if(FlxG.keys.justPressed.F5)
 		{
 			FlxTransitionableState.skipNextTransIn = true;
@@ -245,7 +250,7 @@ class PauseSubState extends MusicBeatSubstate
 					if(errorStr.startsWith('[lime.utils.Assets] ERROR:')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
 					else errorStr += '\n\n' + e.stack;
 
-					missingText.text = 'ERROR WHILE LOADING CHART:\n$errorStr';
+					missingText.text = Language.getPhrase('chart_load_error', 'ERROR WHILE LOADING CHART:') + '\n$errorStr';
 					missingText.screenCenter(Y);
 					missingText.visible = true;
 					missingTextBG.visible = true;
@@ -272,6 +277,11 @@ class PauseSubState extends MusicBeatSubstate
 					PlayState.instance.practiceMode = !PlayState.instance.practiceMode;
 					PlayState.changedDifficulty = true;
 					practiceText.visible = PlayState.instance.practiceMode;
+				case 'Practice Section':
+					openSubState(new PracticeSubState());
+				case 'Stop Practice':
+					PlayState.practice = null;
+					restartSong();
 				case "Restart Song":
 					restartSong();
 				case "Leave Charting Mode":
@@ -321,6 +331,7 @@ class PauseSubState extends MusicBeatSubstate
 					PlayState.seenCutscene = false;
 
 					PlayState.instance.canResync = false;
+					PlayState.practice = null;
 					Mods.loadTopMod();
 					if(PlayState.isStoryMode)
 						MusicBeatState.switchState(new StoryMenuState());

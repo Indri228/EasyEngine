@@ -42,6 +42,7 @@ class CodenameSong
 	public var camZoomingStrength:Float = 1;
 	public var camZoomingEvery:String = 'BEAT';
 	public var camZoomingOffset:Float = 0;
+	public var shared:Map<String, {r:Dynamic, const:Bool}> = []; // "public" and "static" things of a script, all scripts can use them
 
 	var curEvent:Int = 0;
 	var usesOwnStage:Bool = false;
@@ -64,6 +65,65 @@ class CodenameSong
 		for (line in strumLines.members) if(line.data.type == 2 && line.data.characters.length > 0) return true;
 		return false;
 	}
+
+	// ---------------- SIZE OF THE GAME ----------------
+	static var normalWidth:Int = 0;
+	static var normalHeight:Int = 0;
+	var strumWidth:Int = FlxG.width; // FlxG.scaleMode.width changes only the picture in Codename, the arrows are placed as if it had the usual width
+
+	/**
+	 * A script asked for another size of the game (960x720, for example): the picture is really made this way,
+	 * the free place at the sides of the window is black. The window itself is not touched.
+	 */
+	public function setScreen(width:Int, height:Int)
+	{
+		if(width < 100 || height < 100 || (width == FlxG.width && height == FlxG.height)) return;
+		var oldWidth:Int = FlxG.width;
+		var oldHeight:Int = FlxG.height;
+		applyScreen(width, height);
+
+		for (cam in FlxG.cameras.list)
+			if(cam != null && cam.width == oldWidth && cam.height == oldHeight) cam.setSize(width, height);
+		if(FlxG.camera.target != null)
+		{
+			FlxG.camera.follow(FlxG.camera.target, LOCKON, FlxG.camera.followLerp);
+			FlxG.camera.snapToTarget();
+		}
+
+		var moveX:Float = (width - oldWidth) / 2;
+		var moveY:Float = height - oldHeight;
+		for (object in game.uiGroup.members)
+		{
+			if(object == null) continue;
+			if(object == game.scoreTxt) game.scoreTxt.fieldWidth = width;
+			else object.x += moveX;
+			if(object.y > oldHeight / 2) object.y += moveY;
+		}
+		var middle:Bool = ClientPrefs.data.middleScroll;
+		for (strum in game.opponentStrums) strum.x += middle ? moveX : moveX / 2;
+		for (strum in game.playerStrums) strum.x += middle ? moveX : moveX * 1.5;
+		if(ClientPrefs.data.downScroll) for (strum in game.strumLineNotes) strum.y += moveY;
+	}
+
+	public function setStrumWidth(width:Int) strumWidth = width;
+
+	static function applyScreen(width:Int, height:Int)
+	{
+		if(normalWidth < 1)
+		{
+			normalWidth = FlxG.width;
+			normalHeight = FlxG.height;
+		}
+		@:privateAccess
+		{
+			FlxG.initialWidth = FlxG.width = width;
+			FlxG.initialHeight = FlxG.height = height;
+		}
+		FlxG.resizeGame(Lib.current.stage.stageWidth, Lib.current.stage.stageHeight);
+	}
+
+	static function resetScreen()
+		if(normalWidth > 0 && (FlxG.width != normalWidth || FlxG.height != normalHeight)) applyScreen(normalWidth, normalHeight);
 
 	// ---------------- START OF THE SONG ----------------
 	public static function findStage(name:String):Bool
@@ -106,6 +166,7 @@ class CodenameSong
 				}
 				line.characters.push(char);
 				stage.placeCharacter(char, line.data.position, i);
+				line.placed.push(char);
 			}
 		}
 
@@ -115,7 +176,12 @@ class CodenameSong
 			var change = readCharacterChange(event.params);
 			var line = strumLines.members[change.line];
 			if(change.name == null || line == null) continue;
-			prepareCharacter(line, change.name);
+			var char:Character = prepareCharacter(line, change.name);
+			if(keepsPlace(event.name) && event.params[0] == true && !line.placed.contains(char)) // created at the start of the song
+			{
+				stage.placeCharacter(char, line.data.position, change.index);
+				line.placed.push(char);
+			}
 		}
 	}
 
@@ -149,13 +215,62 @@ class CodenameSong
 	{
 		var types:Map<String, String> = [];
 		for (type in (data.noteTypes : Array<String>))
-			if(type != null && Paths.fileExists('images/game/notes/$type.png', IMAGE)) types.set(type, 'game/notes/$type');
+			if(type != null && CodenameMods.hasNotes(data.mod, type)) types.set(type, 'game/notes/$type');
 
 		var hidden:Array<Bool> = [for (type in [0, 1]) Lambda.exists(strumLines.members, function(line) return line.data.type == type && line.data.visible == false)];
 		for (note in game.unspawnNotes)
 		{
 			if(types.exists(note.noteType)) note.texture = types.get(note.noteType);
 			if(note.gfNote || hidden[note.mustPress ? 1 : 0]) note.multAlpha = 0;
+			if(!note.gfNote) scaleNote(note, getStrumScale(getFirstLine(note.mustPress ? 1 : 0)));
+		}
+	}
+
+	function getFirstLine(type:Int):CodenameStrumLine
+		return Lambda.find(strumLines.members, function(line) return line.data.type == type);
+
+	static function getStrumScale(line:CodenameStrumLine):Float
+		return line != null && line.data.strumScale != null && line.data.strumScale > 0 ? line.data.strumScale : 1;
+
+	static function scaleNote(note:Note, scale:Float)
+	{
+		if(scale == 1) return;
+		var center:Float = (note.offsetX + note.width / 2) * scale;
+		note.sizeMult = scale;
+		note.scale.x *= scale;
+		if(!note.isSustainNote) note.scale.y *= scale;
+		else note.correctionOffset *= scale;
+		note.updateHitbox();
+		note.offsetX = center - note.width / 2;
+	}
+
+	/**
+	 * Every song of Codename has its own place and size of the arrows: 0.25 is the left side, 0.5 is the middle, 0.75 is the right side
+	 */
+	public function placeStrums()
+	{
+		for (type => group in [game.opponentStrums, game.playerStrums])
+		{
+			var line = getFirstLine(type);
+			if(line == null) continue;
+
+			var scale:Float = getStrumScale(line);
+			var step:Float = Note.swagWidth * scale * toFloat(line.data.strumSpacing, 1);
+			var pos:Array<Dynamic> = line.data.strumPos;
+			var x:Float = pos != null ? toFloat(pos[0]) : 0;
+			if(x == 0) x = strumWidth * toFloat(line.data.strumLinePos, type == 1 ? 0.75 : 0.25) - step * group.length / 2;
+			for (i => strum in group.members)
+			{
+				if(scale != 1)
+				{
+					strum.scale.scale(scale);
+					strum.updateHitbox();
+					strum.playAnim('static', true);
+				}
+				if(ClientPrefs.data.middleScroll) continue; // the player chose the middle
+				strum.x = x + step * i;
+				if(pos != null && pos[1] != null && !ClientPrefs.data.downScroll) strum.y = toFloat(pos[1], 50);
+			}
 		}
 	}
 
@@ -176,7 +291,11 @@ class CodenameSong
 				runEvents();
 				for (tag in ['preUpdate', 'update']) call(tag, [arg]);
 				if(!game.isCameraOnForcedPos) moveCamera();
-			case 'onUpdatePost': call('postUpdate', [arg]);
+			case 'onUpdatePost':
+				if(hasCallback('onNoteUpdate'))
+					for (note in game.notes.members.copy())
+						if(note != null && note.alive) call('onNoteUpdate', [makeNoteEvent(note, lineOf(note))]);
+				call('postUpdate', [arg]);
 			case 'onStepHit':
 				call('stepHit', [game.curStep]);
 				if(camZoomingEvery == 'STEP') bumpCamera(game.curStep);
@@ -233,6 +352,7 @@ class CodenameSong
 	{
 		call('destroy', []);
 		#if HSCRIPT_ALLOWED scripts = []; #end
+		resetScreen();
 		for (sprite in [healthBarBG, missesTxt, accuracyTxt]) sprite.destroy();
 	}
 
@@ -448,7 +568,7 @@ class CodenameSong
 				if(isCharacterChange(event.name))
 				{
 					var change = readCharacterChange(params);
-					if(change.name != null) changeCharacter(change.line, change.index, change.name, change.x, change.y);
+					if(change.name != null) changeCharacter(change.line, change.index, change.name, change.x, change.y, keepsPlace(event.name));
 				}
 		}
 	}
@@ -494,7 +614,46 @@ class CodenameSong
 		return char;
 	}
 
-	public function changeCharacter(lineIndex:Int, index:Int, name:String, x:Float = 0, y:Float = 0)
+	// text of an event script of the mod, empty if there is none
+	function getEventCode(name:String):String
+	{
+		var root:String = Paths.mods('${data.mod}/data/events/');
+		for (ext in ['hx', 'hscript', 'pack']) if(FileSystem.exists('$root$name.$ext')) return File.getContent('$root$name.$ext');
+		return '';
+	}
+
+	// the usual script of this event puts a character on its place only once, when it is created
+	function keepsPlace(event:String):Bool return event == 'New Change Character' && getEventCode(event).contains('charactersMap');
+
+	// the usual script of this event leaves the characters where they stood
+	var stageMovesCharacters:Null<Bool> = null;
+	function getStageMovesCharacters():Bool
+	{
+		if(stageMovesCharacters == null)
+		{
+			var code:String = getEventCode('Change Stage');
+			stageMovesCharacters = (code.length < 1 || code.contains('applyCharStuff') || code.contains('characterPoses') || code.contains('setPosition'));
+		}
+		return stageMovesCharacters;
+	}
+
+	// the usual script of this event puts the characters over everything that is on the stage
+	function putCharactersInFront()
+	{
+		if(!~/insert\s*\(\s*members\.indexOf\(stage\)/.match(getEventCode("Change Stage"))) return;
+		for (line in strumLines.members)
+		{
+			var group = getGroup(line);
+			var top:Int = -1;
+			for (object in stage.added) if(object != group) top = Std.int(Math.max(top, game.members.indexOf(object)));
+			var index:Int = game.members.indexOf(group);
+			if(index < 0 || top < index) continue;
+			game.members.remove(group);
+			game.members.insert(top, group); // everything went one step down
+		}
+	}
+
+	public function changeCharacter(lineIndex:Int, index:Int, name:String, x:Float = 0, y:Float = 0, ?keepPlace:Bool = false)
 	{
 		var line:CodenameStrumLine = strumLines.members[lineIndex];
 		if(line == null) return;
@@ -504,7 +663,8 @@ class CodenameSong
 		line.loaded.set(old.curCharacter, old);
 		var isMain:Bool = (getMain(line) == old);
 		var char:Character = prepareCharacter(line, name);
-		stage.placeCharacter(char, line.data.position, index);
+		if(!keepPlace || !line.placed.contains(char)) stage.placeCharacter(char, line.data.position, index);
+		if(!line.placed.contains(char)) line.placed.push(char);
 		char.x += x;
 		char.y += y;
 		char.alpha = 1;
@@ -538,14 +698,32 @@ class CodenameSong
 		var position:Int = stage.takeOut(game);
 		stage = new CodenameStage(name, xml);
 		stage.build(game, position);
+		putCharactersInFront();
 		game.defaultCamZoom = stage.defaultZoom;
-		for (line in strumLines.members)
-			for (i => char in line.characters) stage.placeCharacter(char, line.data.position, i);
-		#if HSCRIPT_ALLOWED loadScripts('data/stages', name); #end
+		if(getStageMovesCharacters())
+			for (line in strumLines.members)
+				for (i => char in line.characters) stage.placeCharacter(char, line.data.position, i);
+		#if HSCRIPT_ALLOWED
+		var amount:Int = scripts.length;
+		loadScripts('data/stages', name);
+		if(scripts.length == amount) return;
+
+		var before:Array<FlxBasic> = game.members.copy();
+		for (script in scripts.slice(amount)) script.call('create', []);
+		var behind:Int = game.members.length; // the script adds a background, it must be behind the characters
+		for (group in [game.gfGroup, game.dadGroup, game.boyfriendGroup])
+			if(game.members.indexOf(group) >= 0) behind = Std.int(Math.min(behind, game.members.indexOf(group)));
+		for (object in game.members.copy())
+			if(object != null && !before.contains(object) && game.members.indexOf(object) > behind)
+			{
+				game.members.remove(object);
+				game.members.insert(behind++, object);
+			}
+		#end
 	}
 
 	// ---------------- SCRIPTS ----------------
-	static function makeEvent():Dynamic
+	public static function makeEvent():Dynamic
 	{
 		var event:Dynamic = {cancelled: false};
 		event.cancel = function(?_:Dynamic) event.cancelled = true;
@@ -577,6 +755,7 @@ class CodenameSong
 	public function startScripts()
 	{
 		#if HSCRIPT_ALLOWED
+		loadScripts('data', 'global');
 		loadScripts('data/stages', stage.stageFile);
 		loadScripts('songs/${data.folder}/scripts');
 		loadScripts('songs/${data.folder}/scripts/${data.difficulty}');
@@ -610,12 +789,46 @@ class CodenameSong
 				var code:String = File.getContent(root + file);
 				if(ext == 'pack') code = code.split('________PACKSEP________')[1];
 				if(code == null || code.trim().length < 1) continue;
+				if(folder == 'data') // it is made for the whole engine of Codename, here only a part of it can work
+				{
+					try scripts.push(new CodenameScript(this, root + file, code, null, true))
+					catch(e:Error) { trace('$root$file: ${Printer.errorToString(e, false)}'); }
+					catch(e:Dynamic) { trace('$root$file: $e'); }
+					continue;
+				}
 				try scripts.push(new CodenameScript(this, root + file, code))
-				catch(e:Error) { EasyMods.showError('$root$file: ${Printer.errorToString(e, false)}'); }
-				catch(e:Dynamic) { EasyMods.showError('$root$file: $e'); }
+				catch(e:Error) { ScriptErrors.add(root + file, 0, null, Printer.errorToString(e, false)); }
+				catch(e:Dynamic) { ScriptErrors.add(root + file, 0, null, Std.string(e)); }
 			}
 	}
 	#end
+
+	#if HSCRIPT_ALLOWED
+	// the game over screen of the mod: GameOverSubstate.script = "data/scripts/gameover"
+	public var gameOverScript:String = null;
+	public function loadGameOver(state:substates.GameOverSubstate):CodenameScript
+	{
+		if(gameOverScript == null) return null;
+		var path:String = Paths.mods('${data.mod}/$gameOverScript');
+		for (ext in extensions)
+		{
+			if(ext == 'pack' || !FileSystem.exists('$path.$ext')) continue;
+			try return new CodenameScript(this, '$path.$ext', File.getContent('$path.$ext'), state)
+			catch(e:Error) { ScriptErrors.add(path + '.' + ext, 0, null, Printer.errorToString(e, false)); }
+			catch(e:Dynamic) { ScriptErrors.add(path + '.' + ext, 0, null, Std.string(e)); }
+			return null;
+		}
+		return null;
+	}
+	#end
+
+	function hasCallback(name:String):Bool
+	{
+		#if HSCRIPT_ALLOWED
+		for (script in scripts) if(script.has(name)) return true;
+		#end
+		return false;
+	}
 
 	/**
 	 * @return true if a script cancelled the event
@@ -630,7 +843,7 @@ class CodenameSong
 
 	// ---------------- WHAT SCRIPTS CAN SEE ----------------
 	public static final fields:Array<String> = ['strumLines', 'stage', 'events', 'eventsTween', 'curCameraTarget', 'cameraFocusOffset', 'camZoomingInterval', 'camZoomingStrength',
-		'healthBarBG', 'missesTxt', 'accuracyTxt', 'player', 'cpu', 'playerStrums', 'cpuStrums', 'bf', 'camera', 'inst', 'members', 'insert', 'SONG', 'downscroll', 'scrollSpeed', 'curBeatFloat', 'curStepFloat', 'startedSong',
+		'introLength', 'healthBarBG', 'missesTxt', 'accuracyTxt', 'player', 'cpu', 'playerStrums', 'cpuStrums', 'bf', 'camera', 'inst', 'members', 'insert', 'SONG', 'downscroll', 'scrollSpeed', 'curBeatFloat', 'curStepFloat', 'startedSong',
 		'moveCamera', 'accuracy', 'misses', 'changeCharacter', 'changeStage', 'getStrumlineCamPos'];
 
 	public function getField(name:String):Dynamic
@@ -650,6 +863,7 @@ class CodenameSong
 			case 'curBeatFloat': game.curDecBeat;
 			case 'curStepFloat': game.curDecStep;
 			case 'startedSong': !game.startingSong;
+			case 'introLength': game.skipCountdown ? 0 : 5;
 			case 'accuracy': game.ratingPercent;
 			case 'misses': game.songMisses;
 			default: Reflect.getProperty(this, name);
@@ -662,6 +876,7 @@ class CodenameSong
 		{
 			case 'scrollSpeed': game.songSpeed = value;
 			case 'misses': game.songMisses = value;
+			case 'introLength': game.skipCountdown = (value < 1);
 			case 'player', 'cpu', 'playerStrums', 'cpuStrums', 'inst', 'members', 'insert', 'SONG', 'downscroll', 'bf', 'camera', 'stage', 'strumLines':
 			default: Reflect.setProperty(this, name, value);
 		}
@@ -701,6 +916,9 @@ class CodenameMembers
 	public function indexOf(object:Dynamic):Int return song.indexOf(object);
 	public function iterator():Iterator<FlxBasic> return song.game.members.iterator();
 	public function contains(object:Dynamic):Bool return song.indexOf(object) >= 0;
+	public function remove(object:Dynamic):Bool return song.game.members.remove(object);
+	public function push(object:Dynamic):Int return song.game.members.push(object);
+	public function insert(position:Int, object:Dynamic) song.game.members.insert(position, object);
 }
 
 @:keep
@@ -738,6 +956,7 @@ class CodenameStrumLine
 	public var ID:Int;
 	public var characters:Array<Character> = [];
 	public var loaded:Map<String, Character> = [];
+	public var placed:Array<Character> = []; // these already got a place on the stage
 	public var extra:Map<String, Dynamic> = [];
 	public var altSing:Bool = false;
 	public var notes:CodenameList<Note>;
@@ -796,12 +1015,14 @@ class CodenameStrumLine
 
 	public function iterator():Iterator<StrumNote> return members.iterator();
 	public function forEach(func:StrumNote->Void) for (strum in members) func(strum);
+	public function forEachAlive(func:StrumNote->Void) for (strum in members) if(strum != null && strum.exists && strum.alive) func(strum);
 }
 
 #if HSCRIPT_ALLOWED
 @:keep
 class CodenameShader extends flixel.addons.display.FlxRuntimeShader
 {
+	public var isEmpty:Bool = false;
 	public function new(?name:String = '', ?_:Dynamic)
 	{
 		var frag:String = null;
@@ -815,8 +1036,28 @@ class CodenameShader extends flixel.addons.display.FlxRuntimeShader
 			if(FileSystem.exists(path)) vert = File.getContent(path);
 		}
 		super(frag, vert);
+		isEmpty = (frag == null && vert == null);
 	}
 }
+
+#if VIDEOS_ALLOWED
+/**
+ * A script can delete a video that is only starting, the usual one breaks the whole game after this
+ */
+class CodenameVideo extends hxvlc.flixel.FlxVideoSprite
+{
+	var deleted:Bool = false;
+
+	override public function destroy():Void
+	{
+		if(deleted) return;
+		deleted = true;
+		bitmap.onOpening.removeAll();
+		bitmap.onFormatSetup.removeAll();
+		super.destroy();
+	}
+}
+#end
 
 /**
  * One script of a Codename mod
@@ -829,20 +1070,43 @@ class CodenameScript
 	var interp:CodenameInterp;
 	var broken:Array<String> = [];
 
-	public function new(song:CodenameSong, path:String, code:String)
+	var isGlobal:Bool = false;
+
+	public function new(song:CodenameSong, path:String, code:String, ?substate:Dynamic, ?isGlobal:Bool = false)
 	{
 		this.song = song;
 		this.path = path;
+		this.isGlobal = isGlobal;
 
 		interp = new CodenameInterp(song);
+		interp.isGlobal = isGlobal;
+		interp.onCallbackError = function(e:Dynamic) onError('callback', Std.isOfType(e, Error) ? Printer.errorToString(e, false) : Std.string(e));
 		for (name => value in getDefaults()) interp.variables.set(name, value);
 		interp.variables.set('this', song.game);
 		interp.variables.set('disableScript', function() interp = null);
+		if(substate != null) // the script works with another screen
+		{
+			interp.parentInstance = substate;
+			interp.inSubstate = true;
+			interp.variables.set('this', substate);
+			for (name in ['lossSFXName', 'gameOverSong', 'retrySFX']) interp.variables.set(name, '');
+			interp.variables.set('character', null);
+			interp.variables.set('controls', Controls.instance);
+		}
 
 		var parser:Parser = new Parser();
 		parser.allowTypes = parser.allowJSON = parser.allowMetadata = true;
 		interp.execute(parser.parseString(prepare(code), path));
+		for (name in sharedNames)
+		{
+			var ref = interp.topVars.get(name);
+			if(ref != null) song.shared.set(name, ref);
+			else if(interp.variables.exists(name)) song.shared.set(name, {r: interp.variables.get(name), const: true});
+		}
 	}
+
+	var sharedNames:Array<String> = [];
+	public function has(name:String):Bool return interp != null && interp.variables.exists(name) && !broken.contains(name);
 
 	// the small differences between the script languages of Codename and Psych
 	function prepare(code:String):String
@@ -851,6 +1115,7 @@ class CodenameScript
 		var lines:Array<String> = code.split('\n');
 		var importLine:EReg = ~/^\s*(import|using)\s+([A-Za-z0-9_.]+)(\s+(as|in)\s+(\w+))?\s*;?/;
 		var modifier:EReg = ~/^(\s*)(public|static|private|override|inline|dynamic)\s+(public|static|private|override|inline|dynamic|var|final|function)\b/;
+		var declaration:EReg = ~/^\s*(var|final|function)\s+(\w+)/;
 		for (i in 0...lines.length)
 		{
 			if(importLine.match(lines[i]))
@@ -865,7 +1130,13 @@ class CodenameScript
 				}
 				lines[i] = importLine.matchedRight();
 			}
-			while(modifier.match(lines[i])) lines[i] = modifier.matched(1) + modifier.matched(3) + modifier.matchedRight();
+			var isShared:Bool = false;
+			while(modifier.match(lines[i]))
+			{
+				if(modifier.matched(2) == 'public' || modifier.matched(2) == 'static') isShared = true;
+				lines[i] = modifier.matched(1) + modifier.matched(3) + modifier.matchedRight();
+			}
+			if(isShared && declaration.match(lines[i])) sharedNames.push(declaration.matched(2));
 		}
 		code = lines.join('\n');
 		return CodenameSyntax.convert(code);
@@ -881,15 +1152,29 @@ class CodenameScript
 		catch(e:Dynamic) { onError(name, Std.string(e)); }
 	}
 
+	public function setVar(name:String, value:Dynamic) if(interp != null) interp.variables.set(name, value);
+	public function getVar(name:String):Dynamic
+	{
+		if(interp == null) return null;
+		var ref = interp.topVars.get(name);
+		return ref != null ? ref.r : interp.variables.get(name);
+	}
+
 	var lastErrors:Array<String> = [];
 	function onError(name:String, error:String)
 	{
-		interp.reset();
+		if(interp != null) interp.reset();
 		trace('$path: $name: $error');
+		if(isGlobal)
+		{
+			broken.push(name);
+			return;
+		}
+		if(name == 'destroy') return; // the song is already over, there is nothing to break
 		if(name.toLowerCase().contains('update')) broken.push(name); // would fail on every frame
 		if(lastErrors.contains(name)) return;
 		lastErrors.push(name);
-		EasyMods.showError('$path: $name: $error');
+		ScriptErrors.add(path, 0, name, error);
 	}
 
 	static var defaults:Map<String, Dynamic>;
@@ -914,7 +1199,7 @@ class CodenameScript
 			'MainMenuState' => states.MainMenuState, 'FreeplayState' => states.FreeplayState, 'StoryMenuState' => states.StoryMenuState, 'TitleState' => states.TitleState
 		];
 		#if VIDEOS_ALLOWED
-		defaults.set('FlxVideoSprite', hxvlc.flixel.FlxVideoSprite);
+		defaults.set('FlxVideoSprite', CodenameVideo);
 		defaults.set('FlxVideo', hxvlc.flixel.FlxVideo);
 		#end
 
@@ -927,14 +1212,14 @@ class CodenameScript
 		defaults.set('Options', {});
 		defaults.set('Flags', {});
 		defaults.set('engine', {name: 'Codename Engine', build: 2675, commit: 0, hash: ''});
-		defaults.set('Framerate', {debugMode: 0, offset: {x: 0, y: 0}});
+		defaults.set('Framerate', {debugMode: 0, offset: {x: 0, y: 0}, codenameBuildField: {text: '', visible: true}});
 		defaults.set('WindowUtils', {winTitle: '', prefix: '', suffix: '', resetTitle: function() {}});
 		defaults.set('window', Lib.application.window);
 		defaults.set('Assets', {
 			getPath: function(path:String) return path,
 			exists: function(path:Dynamic, ?_:Dynamic) return Std.isOfType(path, String) ? FileSystem.exists(path) : path != null,
 			getText: function(path:String) return FileSystem.exists(path) ? File.getContent(path) : null,
-			getBytes: function(path:String) return FileSystem.exists(path) ? File.getBytes(path) : null
+			getBytes: function(path:Dynamic) return Std.isOfType(path, String) && FileSystem.exists(path) ? File.getBytes(path) : null
 		});
 		defaults.set('lerp', function(from:Float, to:Float, ratio:Float) return FlxMath.lerp(from, to, FlxMath.bound(ratio * 60 * FlxG.elapsed, 0, 1)));
 		defaults.set('importScript', function(_:Dynamic) {});
@@ -967,6 +1252,42 @@ class CodenameInterp extends CustomInterp
 	static inline var PAIR:String = CodenameSyntax.PAIR;
 
 	var song:CodenameSong;
+	public var isGlobal:Bool = false;
+	public var inSubstate:Bool = false;
+	public var onCallbackError:Dynamic->Void;
+
+	function isSongField(id:String):Bool return !inSubstate && CodenameSong.fields.contains(id);
+
+	#if VIDEOS_ALLOWED
+	/**
+	 * What to do when a video ends. The script has one variable for all videos, so when the next one has already started,
+	 * it would delete the new video and not the one that ended.
+	 */
+	function wrapVideoCallback(event:Dynamic, func:Dynamic):Void->Void
+	{
+		var refs:Array<{r:Dynamic, const:Bool}> = [];
+		var owner:hxvlc.flixel.FlxVideoSprite = null;
+		for (list in ([locals, topVars, song.shared] : Array<Dynamic>))
+			for (ref in ((cast list : Map<String, {r:Dynamic, const:Bool}>)))
+			{
+				if(ref == null || refs.contains(ref) || !Std.isOfType(ref.r, hxvlc.flixel.FlxVideoSprite)) continue;
+				var video:hxvlc.flixel.FlxVideoSprite = cast ref.r;
+				if(event != video.bitmap.onEndReached && event != video.bitmap.onFormatSetup && event != video.bitmap.onOpening && event != video.bitmap.onPlaying && event != video.bitmap.onStopped) continue;
+				owner = video;
+				refs.push(ref);
+			}
+
+		return function()
+		{
+			if(song.game == null || PlayState.instance != song.game) return; // the song is over
+			var now:Array<Dynamic> = [for (ref in refs) ref.r];
+			for (ref in refs) ref.r = owner;
+			try Reflect.callMethod(null, func, [])
+			catch(e:Dynamic) { if(onCallbackError != null) onCallbackError(e); }
+			for (i => ref in refs) if(now[i] != owner) ref.r = now[i];
+		}
+	}
+	#end
 
 	public function new(song:CodenameSong)
 	{
@@ -984,26 +1305,49 @@ class CodenameInterp extends CustomInterp
 	}
 
 	var topLocals:Dynamic;
+	public var topVars:Map<String, {r:Dynamic, const:Bool}> = []; // variables that are not inside of functions
+	var executing:Bool = false;
+
+	override function restore(old:Int)
+	{
+		if(executing && depth == 0) for (name => ref in locals) topVars.set(name, ref);
+		super.restore(old);
+	}
+
+	// a variable of another script, or one that is written below the function that uses it
+	function findShared(id:String):{r:Dynamic, const:Bool}
+	{
+		if(locals.exists(id) || variables.exists(id)) return null;
+		var ref = topVars.get(id);
+		return ref != null ? ref : song.shared.get(id);
+	}
+
 	override public function execute(expr:Expr):Dynamic
 	{
+		executing = true;
 		var result:Dynamic = super.execute(expr);
+		executing = false;
 		topLocals = locals;
 		return result;
 	}
 
 	function isOutside(id:String):Bool // not a variable of the script
-		return !locals.exists(id) && !variables.exists(id) && (CodenameSong.fields.contains(id) || _instanceFields.contains(id));
+		return findShared(id) != null || !locals.exists(id) && !variables.exists(id) && (isSongField(id) || _instanceFields.contains(id));
 
 	function setOutside(id:String, value:Dynamic):Dynamic
 	{
-		if(CodenameSong.fields.contains(id)) song.setField(id, value);
-		else Reflect.setProperty(song.game, id, value);
+		var ref = findShared(id);
+		if(ref != null) ref.r = value;
+		else if(isSongField(id)) song.setField(id, value);
+		else Reflect.setProperty(parentInstance, id, value);
 		return value;
 	}
 
 	override function resolve(id:String):Dynamic
 	{
-		if(!locals.exists(id) && !variables.exists(id) && CodenameSong.fields.contains(id)) return song.getField(id);
+		var ref = findShared(id);
+		if(ref != null) return ref.r;
+		if(!locals.exists(id) && !variables.exists(id) && isSongField(id)) return song.getField(id);
 		return super.resolve(id);
 	}
 
@@ -1085,6 +1429,7 @@ class CodenameInterp extends CustomInterp
 		{
 			if(o == PlayState && f == 'SONG') return song.data;
 			if(o == FlxG.scaleMode && (f == 'width' || f == 'height')) return f == 'width' ? FlxG.width : FlxG.height;
+			if(o == song.game && song.shared.exists(f)) return song.shared.get(f).r;
 			if(o == song.game && CodenameSong.fields.contains(f)) return song.getField(f);
 			if(Std.isOfType(o, Character))
 			{
@@ -1119,11 +1464,35 @@ class CodenameInterp extends CustomInterp
 			else uniform.value = Std.isOfType(v, Array) ? v : [v];
 			return v;
 		}
-		if(o == FlxG.scaleMode && (f == 'width' || f == 'height')) return v; // Codename can change the size of the game, we cannot
+		if((o == FlxG.scaleMode || o == FlxG) && (f == 'width' || f == 'height' || f == 'initialWidth' || f == 'initialHeight'))
+		{
+			var size:Int = v != null ? Std.int(v) : (f.toLowerCase().endsWith('width') ? 1280 : 720);
+			if(o == FlxG && f == 'width') song.setStrumWidth(size);
+			if(f.toLowerCase().endsWith('width')) song.setScreen(size, FlxG.height);
+			else song.setScreen(FlxG.width, size);
+			return v;
+		}
+		if(Std.isOfType(o, openfl.display.Stage) && (f == 'stageWidth' || f == 'stageHeight')) return v;
+		if(Std.isOfType(o, lime.ui.Window)) // the window belongs to the player
+		{
+			if(['width', 'height', 'fullscreen', 'resizable'].contains(f)) return v;
+			if(isGlobal && ['x', 'y', 'title', 'borderless'].contains(f)) return v;
+		}
+		if(o == substates.GameOverSubstate && f == 'script')
+		{
+			song.gameOverScript = v;
+			return v;
+		}
 		if(Std.isOfType(o, Class))
 		{
 			try super.set(o, f, v)
 			catch(e:Dynamic) trace('${Type.getClassName(o)}.$f does not exist here');
+			return v;
+		}
+		if(Std.isOfType(o, FlxBasic)) // the picture can be without this small thing, the script should go on
+		{
+			try super.set(o, f, v)
+			catch(e:Dynamic) trace('${Type.getClassName(Type.getClass(o))}.$f: $e');
 			return v;
 		}
 		return super.set(o, f, v);
@@ -1132,6 +1501,12 @@ class CodenameInterp extends CustomInterp
 	override function fcall(o:Dynamic, f:String, args:Array<Dynamic>):Dynamic
 	{
 		if(o == null) return super.fcall(o, f, args);
+		if(Std.isOfType(o, lime.ui.Window) && f == 'setIcon') return null;
+		#if VIDEOS_ALLOWED
+		if(f == 'add' && Reflect.isFunction(args[0]) && Type.getClass(o) != null && Type.getClassName(Type.getClass(o)).endsWith('_Event_Void_Void'))
+			args = [wrapVideoCallback(o, args[0])].concat(cast args.slice(1));
+		#end
+		if(Std.isOfType(o, flixel.util.FlxGradient)) o = flixel.util.FlxGradient; // new FlxGradient().createGradientFlxSprite()
 		if(Std.isOfType(o, FlxCamera) || o == FlxG.game)
 		{
 			if(f == 'addShader' && args[0] != null)
@@ -1175,7 +1550,7 @@ class CodenameInterp extends CustomInterp
 
 	static function addFilter(o:Dynamic, shader:Dynamic)
 	{
-		if(!ClientPrefs.data.shaders) return;
+		if(!ClientPrefs.data.shaders || (Std.isOfType(shader, CodenameShader) && cast(shader, CodenameShader).isEmpty)) return;
 		var filters:Array<openfl.filters.BitmapFilter> = getFilters(o);
 		filters.push(new ShaderFilter(shader));
 		o.setFilters(filters);

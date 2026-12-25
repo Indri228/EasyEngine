@@ -232,7 +232,7 @@ class Paths
 		var bitmap:BitmapData = null;
 		if (currentTrackedAssets.exists(key))
 		{
-			localTrackedAssets.push(key);
+			if(localTrackedAssets[localTrackedAssets.length - 1] != key) localTrackedAssets.push(key);
 			return currentTrackedAssets.get(key);
 		}
 		return cacheBitmap(key, parentFolder, bitmap, allowGPU);
@@ -245,7 +245,12 @@ class Paths
 			var file:String = getPath(key, IMAGE, parentFolder, true);
 			#if MODS_ALLOWED
 			if (FileSystem.exists(file))
+			{
+				if(parentFolder == null) LoadingState.remember(key);
+				var timeStart:Float = Sys.time();
 				bitmap = BitmapData.fromFile(file);
+				if(EasyMods.hasArg('-bench')) Sys.println('TEST state image without preload ' + file + ' ' + Math.round((Sys.time() - timeStart) * 1000) + ' ms');
+			}
 			else #end if (OpenFlAssets.exists(file, IMAGE))
 				bitmap = OpenFlAssets.getBitmapData(file);
 
@@ -278,6 +283,23 @@ class Paths
 		currentTrackedAssets.set(key, graph);
 		localTrackedAssets.push(key);
 		return graph;
+	}
+
+	// the pixels of a picture that is only in the memory of the video card are read from its file
+	static var readablePixels:Map<String, BitmapData> = [];
+	public static function getPixels(spr:flixel.FlxSprite):BitmapData
+	{
+		if(spr.graphic == null || spr.graphic.bitmap == null || spr.graphic.bitmap.image != null) return spr.pixels;
+
+		var key:String = spr.graphic.key;
+		if(!readablePixels.exists(key))
+		{
+			var file:String = getPath(key, IMAGE);
+			readablePixels.clear(); // only the last one is kept
+			readablePixels.set(key, FileSystem.exists(file) ? BitmapData.fromFile(file) : null);
+		}
+		var pixels:BitmapData = readablePixels.get(key);
+		return pixels != null ? pixels : new BitmapData(1, 1, true, 0);
 	}
 
 	inline static public function getTextFromFile(key:String, ?ignoreMods:Bool = false):String
@@ -319,10 +341,16 @@ class Paths
 		return (OpenFlAssets.exists(getPath(key, type, parentFolder, false)));
 	}
 
+	// Easy Engine: the frames of this picture are known already, the file with them was read again for every arrow
+	inline static function getReadyAtlas(graphic:FlxGraphic):FlxAtlasFrames
+		return graphic != null ? FlxAtlasFrames.findFrame(graphic) : null;
+
 	static public function getAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var useMod = false;
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+		var ready:FlxAtlasFrames = getReadyAtlas(imageLoaded);
+		if(ready != null) return ready;
 
 		var myXml:Dynamic = getPath('images/$key.xml', TEXT, parentFolder, true);
 		if(OpenFlAssets.exists(myXml) #if MODS_ALLOWED || (FileSystem.exists(myXml) && (useMod = true)) #end )
@@ -367,17 +395,29 @@ class Paths
 		return parentFrames;
 	}
 
-	inline static public function getSparrowAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
+	static public function getSparrowAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
-		if(key.contains('psychic')) trace(key, parentFolder, allowGPU);
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+		var ready:FlxAtlasFrames = getReadyAtlas(imageLoaded);
+		if(ready != null) return ready;
+
 		#if MODS_ALLOWED
 		var xmlExists:Bool = false;
 
 		var xml:String = modsXml(key);
 		if(FileSystem.exists(xml)) xmlExists = true;
 
-		return FlxAtlasFrames.fromSparrow(imageLoaded, (xmlExists ? File.getContent(xml) : getPath(Language.getFileTranslation('images/$key') + '.xml', TEXT, parentFolder)));
+		var sharedXml:String = getPath(Language.getFileTranslation('images/$key') + '.xml', TEXT, parentFolder);
+		if(imageLoaded != null && !xmlExists && !OpenFlAssets.exists(sharedXml, TEXT) && !FileSystem.exists(sharedXml)) // it was a crash before, now it is a picture without animations
+		{
+			var frames:FlxAtlasFrames = FlxAtlasFrames.findFrame(imageLoaded);
+			if(frames != null) return frames;
+			EasyMods.showError('images/$key.xml: ' + Language.getPhrase('file_not_found', 'file not found'));
+			frames = new FlxAtlasFrames(imageLoaded);
+			frames.addAtlasFrame(flixel.math.FlxRect.get(0, 0, imageLoaded.width, imageLoaded.height), FlxPoint.get(imageLoaded.width, imageLoaded.height), FlxPoint.get(), key + '0000');
+			return frames;
+		}
+		return FlxAtlasFrames.fromSparrow(imageLoaded, (xmlExists ? File.getContent(xml) : sharedXml));
 		#else
 		return FlxAtlasFrames.fromSparrow(imageLoaded, getPath(Language.getFileTranslation('images/$key') + '.xml', TEXT, parentFolder));
 		#end
@@ -430,7 +470,12 @@ class Paths
 		{
 			#if sys
 			if(FileSystem.exists(file))
+			{
+				if(path == null) LoadingState.remember(key + '.' + SOUND_EXT);
+				var timeStart:Float = Sys.time();
 				currentTrackedSounds.set(file, Sound.fromFile(file));
+				if(EasyMods.hasArg('-bench')) Sys.println('TEST state sound without preload ' + file + ' ' + Math.round((Sys.time() - timeStart) * 1000) + ' ms');
+			}
 			#else
 			if(OpenFlAssets.exists(file, SOUND))
 				currentTrackedSounds.set(file, OpenFlAssets.getSound(file));

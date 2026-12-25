@@ -54,6 +54,24 @@ class PsychUIDropDownMenu extends PsychUIInputText
 		showDropDown(false);
 	}
 
+	var _closedHeight:Int = 20;
+	var _grown:Bool = false;
+	override function grow()
+	{
+		_grown = true;
+		_closedHeight = EasyUI.BOX_SIZE + 4;
+		var newWidth:Int = Std.int(bg.width * EasyUI.SCALE);
+		var size:Int = _closedHeight - 2;
+		growTo(newWidth, _closedHeight, size);
+		button.setGraphicSize(size, size);
+		button.updateHitbox();
+		button.color = 0xFFBFF5CF;
+		button.setPosition(bg.x + newWidth - size - 1, bg.y + 1);
+
+		_itemWidth = newWidth - 2;
+		for (item in _items) item.grow(_itemWidth);
+	}
+
 	function set_selectedIndex(v:Int)
 	{
 		selectedIndex = v;
@@ -171,7 +189,7 @@ class PsychUIDropDownMenu extends PsychUIInputText
 			for (item in _items)
 				item.active = item.visible = false;
 
-			bg.scale.y = 20;
+			bg.scale.y = _closedHeight;
 			bg.updateHitbox();
 		}
 	}
@@ -191,6 +209,7 @@ class PsychUIDropDownMenu extends PsychUIInputText
 		var curID:Int = list.length - 1;
 		var item:PsychUIDropDownItem = cast recycle(PsychUIDropDownItem, () -> new PsychUIDropDownItem(1, 1, this._itemWidth), true);
 		item.cameras = cameras;
+		if(_grown) item.grow(_itemWidth);
 		item.label = option;
 		item.visible = item.active = false;
 		item.onClick = function() clickedOn(curID, option);
@@ -244,6 +263,17 @@ class PsychUIDropDownItem extends FlxSpriteGroup
 		text = new FlxText(0, 0, width, 8);
 		text.color = FlxColor.BLACK;
 		add(text);
+	}
+
+	public function grow(width:Float)
+	{
+		normalStyle = {bgColor: EasyUI.PANEL, textColor: EasyUI.LIGHT, bgAlpha: 1};
+		hoverStyle = {bgColor: EasyUI.GREEN, textColor: EasyUI.DARK, bgAlpha: 1};
+		EasyUI.font(text, EasyUI.TEXT_SIZE - 1);
+		text.fieldWidth = width;
+		bg.setGraphicSize(width, text.height + 6);
+		bg.updateHitbox();
+		forceNextUpdate = true;
 	}
 
 	public var onClick:Void->Void;

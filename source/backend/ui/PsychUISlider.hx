@@ -56,6 +56,24 @@ class PsychUISlider extends FlxSpriteGroup
 		forceNextUpdate = true;
 	}
 
+	public function grow()
+	{
+		bar.scale.set(bar.width * EasyUI.SCALE, 6);
+		bar.updateHitbox();
+		bar.color = EasyUI.BORDER;
+		handle.scale.set(8, 18);
+		handle.updateHitbox();
+		handle.color = EasyUI.GREEN;
+		for (text in [minText, maxText, valueText, labelText])
+		{
+			EasyUI.font(text);
+			text.color = EasyUI.LIGHT;
+		}
+		valueText.color = EasyUI.ACCENT;
+		labelText.fieldWidth = bar.width;
+		_updatePositions();
+	}
+
 	public var movingHandle:Bool = false;
 	public var forceNextUpdate:Bool = false;
 	public var broadcastSliderEvent:Bool = true;
@@ -143,7 +161,7 @@ class PsychUISlider extends FlxSpriteGroup
 
 	function set_label(v:String)
 	{
-		labelText.text = v;
+		labelText.text = EasyUI.tr(v);
 		_updatePositions();
 		return labelText.text;
 	}

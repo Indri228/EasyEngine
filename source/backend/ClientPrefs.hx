@@ -22,7 +22,7 @@ import states.TitleState;
 	public var splashAlpha:Float = 0.6;
 	public var lowQuality:Bool = false;
 	public var shaders:Bool = true;
-	public var cacheOnGPU:Bool = #if !switch false #else true #end; // GPU Caching made by Raltyro
+	public var cacheOnGPU:Bool = true; // GPU Caching made by Raltyro
 	public var framerate:Int = 60;
 	public var camZooms:Bool = true;
 	public var hideHud:Bool = false;
@@ -79,6 +79,9 @@ import states.TitleState;
 	public var discordRPC:Bool = true;
 	public var loadingScreen:Bool = true;
 	public var language:String = 'en-US';
+	public var resultsScreen:Bool = true;
+	public var transition:String = 'Stripes';
+	public var favoriteSongs:Array<String> = []; // 'folder of the mod|song'
 }
 
 class ClientPrefs {
@@ -179,12 +182,23 @@ class ClientPrefs {
 			if (key != 'gameplaySettings' && Reflect.hasField(FlxG.save.data, key))
 				Reflect.setField(data, key, Reflect.field(FlxG.save.data, key));
 
+		// Easy Engine: it is on from the start, in an old save it is turned on once, after that only the player changes it
+		if(FlxG.save.data.cacheOnGPUPicked == null)
+		{
+			FlxG.save.data.cacheOnGPUPicked = true;
+			FlxG.save.data.cacheOnGPU = data.cacheOnGPU = true;
+		}
+
 		#if TRANSLATIONS_ALLOWED
 		// the first start: speak the language of the computer, after that only the player changes it
 		if(FlxG.save.data.languagePicked == null)
 		{
 			FlxG.save.data.languagePicked = true;
-			if(openfl.system.Capabilities.language.toLowerCase().startsWith('ru')) FlxG.save.data.language = data.language = 'ru-RU';
+			if(FlxG.save.data.language == null || data.language == defaultData.language)
+			{
+				FlxG.save.data.language = data.language = Language.getSystemLanguage();
+				trace('Language of the first start: ' + data.language + ', computer: ' + Native.getSystemLanguages());
+			}
 		}
 		#end
 
@@ -200,6 +214,7 @@ class ClientPrefs {
 		}
 		#end
 
+		if(data.framerate > 520) data.framerate = 520; // the limit in the settings
 		if(data.framerate > FlxG.drawFramerate)
 		{
 			FlxG.updateFramerate = data.framerate;

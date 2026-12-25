@@ -127,9 +127,8 @@ class Main extends Sprite
 				msgInfo += '${newPos.lineNumber}:';
 			}
 			msgInfo += ' $x';
-			if (PlayState.instance != null)
-				PlayState.instance.addTextToDebug('ERROR: $msgInfo', FlxColor.RED);
-			else EasyMods.showError('ERROR: $msgInfo');
+			backend.ScriptErrors.add(newPos.fileName, newPos.showLine == true ? newPos.lineNumber : 0, newPos.funcName, Std.string(x));
+
 		}
 		Iris.fatal = function(x, ?pos:haxe.PosInfos) {
 			Iris.logLevel(FATAL, x, pos);
@@ -146,9 +145,8 @@ class Main extends Sprite
 				msgInfo += '${newPos.lineNumber}:';
 			}
 			msgInfo += ' $x';
-			if (PlayState.instance != null)
-				PlayState.instance.addTextToDebug('FATAL: $msgInfo', 0xFFBB0000);
-			else EasyMods.showError('FATAL: $msgInfo');
+			backend.ScriptErrors.add(newPos.fileName, newPos.showLine == true ? newPos.lineNumber : 0, newPos.funcName, Std.string(x));
+
 		}
 		#end
 

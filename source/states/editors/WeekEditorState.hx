@@ -39,6 +39,7 @@ class WeekEditorState extends MusicBeatState implements PsychUIEventHandler.Psyc
 	}
 
 	override function create() {
+		EasyUI.begin();
 		txtWeekTitle = new FlxText(FlxG.width * 0.7, 10, 0, "", 32);
 		txtWeekTitle.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
 		txtWeekTitle.alpha = 0.7;
@@ -96,6 +97,7 @@ class WeekEditorState extends MusicBeatState implements PsychUIEventHandler.Psyc
 
 		addEditorBox();
 		reloadAllShit();
+		EasyUI.dress(cast members, [grpWeekCharacters, txtTracklist, txtWeekTitle]);
 
 		FlxG.mouse.visible = true;
 
@@ -317,7 +319,7 @@ class WeekEditorState extends MusicBeatState implements PsychUIEventHandler.Psyc
 		if(isMissing) {
 			weekThing.visible = false;
 			missingFileText.visible = true;
-			missingFileText.text = 'MISSING FILE: images/storymenu/' + assetName + '.png';
+			missingFileText.text = EasyUI.tr('MISSING FILE: {1}', ['images/storymenu/' + assetName + '.png']);
 		}
 		recalculateStuffPosition();
 
@@ -557,6 +559,7 @@ class WeekEditorFreeplayState extends MusicBeatState implements PsychUIEventHand
 	var curSelected = 0;
 
 	override function create() {
+		EasyUI.begin();
 		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.color = FlxColor.WHITE;
@@ -588,6 +591,7 @@ class WeekEditorFreeplayState extends MusicBeatState implements PsychUIEventHand
 
 		addEditorBox();
 		changeSelection();
+		EasyUI.dress(cast members, [grpSongs]);
 		super.create();
 	}
 	

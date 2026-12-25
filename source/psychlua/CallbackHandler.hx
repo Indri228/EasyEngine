@@ -3,6 +3,20 @@ package psychlua;
 
 class CallbackHandler
 {
+	// Easy Engine: an object of the game inside of a list cannot be given to Lua and broke the function of the script, now it is nil there
+	static function clean(value:Dynamic, depth:Int = 0):Dynamic
+	{
+		return switch(Type.typeof(value))
+		{
+			case TNull, TBool, TInt, TFloat, TClass(String), TClass(haxe.ds.StringMap), TClass(haxe.ds.ObjectMap): value;
+			case TClass(Array) if(depth < 8): [for (item in (value : Array<Dynamic>)) clean(item, depth + 1)];
+			case TObject if(depth < 8):
+				var copy:Dynamic = {};
+				for (name in Reflect.fields(value)) Reflect.setField(copy, name, clean(Reflect.field(value, name), depth + 1));
+				copy;
+			default: depth > 0 ? null : value;
+		}
+	}
 	public static inline function call(l:State, fname:String):Int
 	{
 		try
@@ -46,7 +60,7 @@ class CallbackHandler
 			ret = Reflect.callMethod(null,cbf,args);
 
 			if(ret != null){
-				Convert.toLua(l, ret);
+				Convert.toLua(l, clean(ret));
 				return 1;
 			}
 		}

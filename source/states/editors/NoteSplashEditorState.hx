@@ -30,8 +30,11 @@ class NoteSplashEditorState extends MusicBeatState
     var properUI:PsychUIBox;
     var shaderUI:PsychUIBox;
 
+    static final COLORS:Array<String> = ["Red", "Green", "Blue"];
+
     override function create()
     {
+        EasyUI.begin();
         if (imageSkin == null)
             imageSkin =  NoteSplash.defaultNoteSplash + NoteSplash.getSplashSkinPostfix();
 
@@ -47,7 +50,7 @@ class NoteSplashEditorState extends MusicBeatState
 
         var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
         bg.scrollFactor.set();
-        bg.color = 0xFF505050;
+        bg.color = 0xFF1C5A35;
         add(bg);      
 
         UI = new PsychUIBox(0, 0, 0, 0, ["Animation"]);
@@ -116,6 +119,12 @@ class NoteSplashEditorState extends MusicBeatState
         curText.y = FlxG.height - curText.height;
         curText.x += 5;
         add(curText);
+
+        EasyUI.dress(cast members, [strums, splashes]);
+        UI.setPosition(FlxG.width - UI.bg.width - 10, 20);
+        properUI.setPosition(UI.x - properUI.bg.width - 5, 20);
+        shaderUI.setPosition(FlxG.width - shaderUI.bg.width - 10, UI.y + UI.bg.height + 10);
+        tipText.setPosition(15, 50);
 
         super.create();
     }
@@ -213,7 +222,7 @@ class NoteSplashEditorState extends MusicBeatState
             maxFps.value = 26;
             setAnimDropDown();
             parseRGB();
-            changeShader.selectedLabel = "Red";
+            changeShader.selectedIndex = 0;
             changeShader.onSelect(0, "Red");
         }
 
@@ -281,7 +290,7 @@ class NoteSplashEditorState extends MusicBeatState
             var image = Paths.image(imageSkin);
             if (image == null)
             {
-                errorText.text = 'ERROR! Couldn\'t find $imageSkin.png';
+                errorText.text = EasyUI.tr('ERROR! Couldn\'t find {1}', ['$imageSkin.png']);
                 errorText.alpha = 1;
                 return;
             }
@@ -289,7 +298,7 @@ class NoteSplashEditorState extends MusicBeatState
             {
                 errorText.color = FlxColor.GREEN;
                 errorText.alpha = 1;
-                errorText.text = 'Succesfully loaded $imageSkin.png';
+                errorText.text = EasyUI.tr('Succesfully loaded {1}', ['$imageSkin.png']);
             }
 
             NoteSplash.configs.clear();
@@ -313,7 +322,7 @@ class NoteSplashEditorState extends MusicBeatState
             maxFps.value = 26;
             setAnimDropDown();
             parseRGB();
-            changeShader.selectedLabel = "Red";
+            changeShader.selectedIndex = 0;
             changeShader.onSelect(0, "Red");
         }
     }
@@ -397,13 +406,13 @@ class NoteSplashEditorState extends MusicBeatState
         var tab = shaderUI.getTab("Shader").menu;
 
         tab.add(new FlxText(40, 10, "Replacing Color:"));
-        tab.add(new FlxText(25, 30, "Red:"));
-        tab.add(new FlxText(25, 50, "Green:"));
-        tab.add(new FlxText(25, 70, "Blue:"));
+        tab.add(new FlxText(40, 30, "R:"));
+        tab.add(new FlxText(40, 50, "G:"));
+        tab.add(new FlxText(40, 70, "B:"));
 
         var red = new PsychUINumericStepper(60, 30, 1, redShader[0], 0, 255, 0);
         red.onValueChange = () -> {
-            var shader = switch (changeShader.selectedLabel)
+            var shader = switch (COLORS[changeShader.selectedIndex])
             {
                 case "Red": redShader[0] = Std.int(red.value);
                 case "Green": greenShader[0] = Std.int(red.value);
@@ -415,7 +424,7 @@ class NoteSplashEditorState extends MusicBeatState
 
         var green = new PsychUINumericStepper(60, 50, 1, redShader[1], 0, 255, 0);
         green.onValueChange = () -> {
-            var shader = switch (changeShader.selectedLabel)
+            var shader = switch (COLORS[changeShader.selectedIndex])
             {
                 case "Red": redShader[1] = Std.int(green.value);
                 case "Green": greenShader[1] = Std.int(green.value);
@@ -427,7 +436,7 @@ class NoteSplashEditorState extends MusicBeatState
 
         var blue = new PsychUINumericStepper(60, 70, 1, redShader[2], 0, 255, 0);
         blue.onValueChange = () -> {
-            var shader = switch (changeShader.selectedLabel)
+            var shader = switch (COLORS[changeShader.selectedIndex])
             {
                 case "Red": redShader[2] = Std.int(blue.value);
                 case "Green": greenShader[2] = Std.int(blue.value);
@@ -445,7 +454,7 @@ class NoteSplashEditorState extends MusicBeatState
                 shaderUI.alpha = 0.6;
 
             if (change)
-                switch (changeShader.selectedLabel)
+                switch (COLORS[changeShader.selectedIndex])
                 {
                     case "Red": redEnabled = !defaultButton.checked;
                     case "Green": greenEnabled = !defaultButton.checked;
@@ -455,10 +464,10 @@ class NoteSplashEditorState extends MusicBeatState
             setConfigRGB();
         }
 
-        add(new FlxText(shaderUI.x + 20, shaderUI.y + 135, 0, "Color to Replace:"));
-        changeShader = new PsychUIDropDownMenu(shaderUI.x + 20, shaderUI.y + 150, ["Red", "Green", "Blue"], function(id:Int, name:String)
+        tab.add(new FlxText(20, 115, 0, "Color to Replace:"));
+        changeShader = new PsychUIDropDownMenu(20, 132, [for (color in COLORS) EasyUI.tr(color)], function(id:Int, name:String)
         {
-            var shader = switch (name)
+            var shader = switch (COLORS[id])
             {
                 case "Red": redShader;
                 case "Green": greenShader;
@@ -470,20 +479,19 @@ class NoteSplashEditorState extends MusicBeatState
             blue.value = shader[2];
 
             // changing checked doesn't initiate onCheck!!
-            defaultButton.checked = switch (name) {
+            defaultButton.checked = switch (COLORS[id]) {
                 case "Red": !redEnabled;
                 case "Green": !greenEnabled;
                 case _: !blueEnabled;
             }
             onCheck(false);
         });
-        add(changeShader);
         
-        defaultButton = new PsychUICheckBox(shaderUI.x + 30, shaderUI.y + 115, "Do not replace", 100, () -> onCheck());
-        defaultButton.text.y += 2.5;
-        add(defaultButton);
+        defaultButton = new PsychUICheckBox(30, 93, "Do not replace", 100, () -> onCheck());
+        tab.add(defaultButton);
+        tab.add(changeShader);
 
-        changeShader.selectedLabel = "Red";
+        changeShader.selectedIndex = 0;
         changeShader.onSelect(0, "Red");
     }
 
@@ -501,22 +509,24 @@ class NoteSplashEditorState extends MusicBeatState
 
         errorText.x = FlxG.width - errorText.width - 5;
 
-        curText.text = 'Copied Offsets: ${Std.string(copiedOffset).replace(',', ', ')}\n';
-        curText.text += 'Current Animation: ${curAnim == null || curAnim.length < 1  ? "NONE" : curAnim}';
+        var hasAnim:Bool = (curAnim != null && curAnim.length > 0);
+        curText.text = EasyUI.tr('Copied Offsets: {1}', [Std.string(copiedOffset).replace(',', ', ')]) + '\n';
+        curText.text += EasyUI.tr('Current Animation: {1}', [hasAnim ? curAnim : EasyUI.tr('NONE')]);
 
-        if (config != null && !curText.text.contains('NONE'))
+        if (config != null && hasAnim)
         {
             var offsets:Array<Float> = try config.animations.get(curAnim).offsets catch (e) [0, 0];
             curText.text += ' ($offsets)'.replace(',', ', ');
         }
+        curText.y = FlxG.height - curText.height - 5;
 
         if (config != null)
         {
             var currentAnim:String = curAnimText.text;
             if (config.animations.exists(currentAnim) && config.animations.get(currentAnim) != null)
-                addButton.label = 'Update';
+                addButton.label = EasyUI.tr('Update');
             else
-                addButton.label = 'Add';
+                addButton.label = EasyUI.tr('Add');
 
             config.scale = scaleNumericStepper.value;
         }
@@ -647,7 +657,7 @@ class NoteSplashEditorState extends MusicBeatState
         else
         {
             errorText.alpha = 1;
-            errorText.text = "ERROR while playing splash";
+            errorText.text = EasyUI.tr("ERROR while playing splash");
             
             FlxTween.cancelTweensOf(errorText);
             FlxTween.tween(errorText, {alpha: 0}, {startDelay: 1});
@@ -972,6 +982,7 @@ class NoteSplashEditorHelpSubState extends MusicBeatSubstate
         noteDataText.y = FlxG.height - noteDataText.height - 5;
 
         add(noteDataText);
+        EasyUI.dress(cast members);
     }
 
     override function update(elapsed:Float)

@@ -40,7 +40,7 @@ class Prompt extends BasePrompt
 			yesFunction();
 			close();
 		});
-		btn.normalStyle.bgColor = FlxColor.RED;
+		btn.normalStyle.bgColor = EasyUI.active ? EasyUI.DANGER : FlxColor.RED;
 		btn.normalStyle.textColor = FlxColor.WHITE;
 		btn.screenCenter(X);
 		btn.x -= 100;
@@ -84,7 +84,8 @@ class BasePrompt extends MusicBeatSubstate
 	override function create()
 	{
 		cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
-		bg = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+		bg = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+		bg.color = FlxColor.BLACK;
 		bg.alpha = 0.8;
 		bg.scale.set(_sizeX, _sizeY);
 		bg.updateHitbox();
@@ -92,7 +93,7 @@ class BasePrompt extends MusicBeatSubstate
 		bg.cameras = cameras;
 		add(bg);
 		
-		titleText = new FlxText(0, bg.y + 30, 400, _title, 16);
+		titleText = new FlxText(0, bg.y + 30, 400, EasyUI.active ? EasyUI.tr(_title) : _title, 16);
 		titleText.screenCenter(X);
 		titleText.alignment = CENTER;
 		titleText.cameras = cameras;
@@ -100,6 +101,13 @@ class BasePrompt extends MusicBeatSubstate
 		
 		if(onCreate != null)
 			onCreate(this);
+
+		if(EasyUI.active)
+		{
+			EasyUI.growDialog(cast members);
+			bg.color = EasyUI.DARK;
+			bg.alpha = 0.95;
+		}
 		super.create();
 	}
 

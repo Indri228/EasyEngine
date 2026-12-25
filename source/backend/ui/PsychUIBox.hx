@@ -223,6 +223,25 @@ class PsychUIBox extends FlxSpriteGroup
 		}
 	}
 
+	public function grow(width:Int, height:Int)
+	{
+		selectedStyle = {bgColor: EasyUI.GREEN, textColor: EasyUI.DARK, bgAlpha: 1};
+		hoverStyle = {bgColor: EasyUI.BUTTON, textColor: EasyUI.LIGHT, bgAlpha: 1};
+		unselectedStyle = {bgColor: EasyUI.PANEL, textColor: EasyUI.LIGHT, bgAlpha: 0.95};
+		bg.color = EasyUI.DARK;
+		bg.alpha = 0.88;
+		tabHeight = EasyUI.TAB_HEIGHT;
+		for (tab in tabs)
+		{
+			tab.text.text = EasyUI.tr(tab.name);
+			EasyUI.font(tab.text);
+		}
+		resize(width, height);
+		for (tab in tabs) EasyUI.fit(tab.text, tab.width);
+		if(isMinimized) isMinimized = true;
+		forceCheckNext = true;
+	}
+
 	var _originalHeight:Int = 0;
 	public function resize(width:Int, height:Int)
 	{

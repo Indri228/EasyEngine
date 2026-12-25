@@ -177,7 +177,7 @@ class Mods
 
 	static function pickMod(list:ModsList):String
 	{
-		var chosen:String = ClientPrefs.data.chosenMod;
+		var chosen:String = EasyMods.getArg('-mod') != null ? EasyMods.getArg('-mod') : ClientPrefs.data.chosenMod;
 		if(chosen == '' || (chosen != null && list.enabled.contains(chosen))) return chosen;
 		return list.enabled.length > 0 ? list.enabled[0] : '';
 	}

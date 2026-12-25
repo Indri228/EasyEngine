@@ -33,6 +33,13 @@ class PsychUIButton extends FlxSpriteGroup
 	public function new(x:Float = 0, y:Float = 0, label:String = '', ?onClick:Void->Void = null, ?wid:Int = 80, ?hei:Int = 20)
 	{
 		super(x, y);
+		if(EasyUI.active)
+		{
+			normalStyle = {bgColor: EasyUI.BUTTON, textColor: EasyUI.LIGHT, bgAlpha: 1};
+			hoverStyle = {bgColor: EasyUI.GREEN, textColor: EasyUI.DARK, bgAlpha: 1};
+			clickStyle = {bgColor: EasyUI.ACCENT, textColor: EasyUI.DARK, bgAlpha: 1};
+			label = EasyUI.tr(label);
+		}
 		bg = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
 		add(bg);
 		bg.color = 0xFFAAAAAA;
@@ -94,6 +101,20 @@ class PsychUIButton extends FlxSpriteGroup
 				if(broadcastButtonEvent) PsychUIEventHandler.event(CLICK_EVENT, this);
 			}
 		}
+	}
+
+	public function grow(?width:Int, ?height:Int)
+	{
+		if(normalStyle.bgColor == FlxColor.RED) normalStyle.bgColor = EasyUI.DANGER;
+		else if(normalStyle.bgColor == FlxColor.BLUE) normalStyle.bgColor = EasyUI.BUTTON;
+		else if(normalStyle.bgColor == FlxColor.GREEN) normalStyle = {bgColor: EasyUI.GREEN, textColor: EasyUI.DARK, bgAlpha: 1};
+		EasyUI.font(text);
+		if(width == null) width = Std.int(bg.width * EasyUI.SCALE);
+		if(height == null) height = Std.int(bg.height * EasyUI.SCALE);
+		resize(width, height);
+		EasyUI.fit(text, width);
+		resize(width, height);
+		forceCheckNext = true;
 	}
 
 	public function resize(width:Int, height:Int)

@@ -183,7 +183,7 @@ class ModRow extends FlxSpriteGroup
 
 		icon = new FlxSprite();
 		icon.antialiasing = ClientPrefs.data.antialiasing;
-		loadIcon();
+		loadModIcon(icon, folder);
 		icon.setGraphicSize(76, 76);
 		icon.updateHitbox();
 		icon.setPosition(22, (rowHeight - 76) / 2);
@@ -196,6 +196,8 @@ class ModRow extends FlxSpriteGroup
 			var pack:Dynamic = Mods.getPack(folder);
 			name = (pack != null && pack.name != null) ? Std.string(pack.name) : folder;
 			info = CodenameMods.isCodename(folder) ? 'Codename Engine' : 'Psych Engine';
+			var played:Float = backend.GameStats.getMod(folder).time;
+			if(played > 0) info += '  |  ' + backend.GameStats.formatTime(played);
 			if(pack != null && pack.description != null) info += '  |  ' + Std.string(pack.description).replace('\n', ' ');
 		}
 
@@ -232,7 +234,7 @@ class ModRow extends FlxSpriteGroup
 		return label;
 	}
 
-	function loadIcon()
+	public static function loadModIcon(icon:FlxSprite, folder:String)
 	{
 		var path:String = folder.length > 0 ? Mods.getIcon(folder) : null;
 		var bitmap:BitmapData = path != null ? BitmapData.fromFile(path) : null;

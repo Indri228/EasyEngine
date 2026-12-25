@@ -37,7 +37,7 @@ class CodenameStage
 
 	var folder:String = '';
 	var nodes:Array<Access> = [];
-	var added:Array<FlxBasic> = []; // everything of the stage, from back to front
+	public var added:Array<FlxBasic> = []; // everything of the stage, from back to front
 
 	public function new(name:String, xml:Access)
 	{
@@ -318,6 +318,29 @@ class CodenameSprite extends FlxSprite
 	var curOffset:Array<Float> = [0, 0];
 	public var beatInterval:Int = 2;
 	public var beatOffset:Int = 0;
+	public var zoomFactor:Float = 1; // 0 - the zoom of the camera does not change the sprite
+
+	override public function draw()
+	{
+		var camera:FlxCamera = cameras[0];
+		if(zoomFactor == 1 || camera == null || camera.zoom == 0)
+		{
+			super.draw();
+			return;
+		}
+		var ratio:Float = FlxMath.lerp(1 / camera.zoom, 1, zoomFactor);
+		var oldX:Float = x;
+		var oldY:Float = y;
+		var middleX:Float = x - camera.scroll.x * scrollFactor.x + width / 2;
+		var middleY:Float = y - camera.scroll.y * scrollFactor.y + height / 2;
+		x += (middleX - camera.width / 2) * (ratio - 1);
+		y += (middleY - camera.height / 2) * (ratio - 1);
+		scale.scale(ratio);
+		super.draw();
+		scale.scale(1 / ratio);
+		x = oldX;
+		y = oldY;
+	}
 
 	public function new(?x:Float = 0, ?y:Float = 0, ?image:Dynamic)
 	{

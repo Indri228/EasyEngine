@@ -395,12 +395,69 @@ class LoadingState extends MusicBeatState
 	}
 
 	static var initialThreadCompleted:Bool = true;
+
+	// ---------------- Easy Engine: the engine remembers what a song needed and was not prepared,
+	// so the next time it is loaded on the loading screen by several threads, and not in the middle of the song
+	static inline var MAX_REMEMBERED:Int = 150;
+	static var memory:flixel.util.FlxSave = null;
+	static var memoryChanged:Bool = false;
+	public static var remembered:Array<String> = []; // of the song that is played now
+
+	static function memoryKey():String
+		return Mods.currentModDirectory + '|' + Paths.formatToSongPath(Song.loadedSongName);
+
+	static function loadMemory():Map<String, Array<String>>
+	{
+		if(memory == null)
+		{
+			memory = new flixel.util.FlxSave();
+			memory.bind('preload', CoolUtil.getSavePath());
+		}
+		if(!Std.isOfType(memory.data.songs, haxe.ds.StringMap)) memory.data.songs = new Map<String, Array<String>>();
+		return memory.data.songs;
+	}
+
+	public static function remember(key:String)
+	{
+		if(PlayState.instance == null || FlxG.state != PlayState.instance && !PlayState.isCreating) return;
+		if(remembered.length >= MAX_REMEMBERED || remembered.contains(key)) return;
+		remembered.push(key);
+		memoryChanged = true;
+	}
+
+	public static function saveMemory()
+	{
+		if(!memoryChanged) return;
+		memoryChanged = false;
+		loadMemory().set(memoryKey(), remembered.copy());
+		memory.flush();
+	}
+
+	static function addRemembered()
+	{
+		var pause:String = Paths.formatToSongPath(ClientPrefs.data.pauseMusic);
+		if(pause != 'none') musicToPrepare.push(pause);
+
+		for (key in remembered)
+		{
+			var name:String = haxe.io.Path.withoutExtension(key);
+			var list:Array<String> = null;
+			for (start => arr in ['images/' => imagesToPrepare, 'sounds/' => soundsToPrepare, 'music/' => musicToPrepare])
+				if(name.startsWith(start))
+				{
+					name = name.substr(start.length);
+					list = arr;
+					break;
+				}
+			if(list != null && !list.contains(name)) list.push(name);
+		}
+	}
 	static var dontPreloadDefaultVoices:Bool = false;
 	static function _startPool()
 	{
 		#if MULTITHREADED_LOADING
 		// Due to the Main thread and Discord thread, we decrease it by 2.
-		var threadCount:Int = Std.int(Math.max(1, getCPUThreadsCount() - #if DISCORD_ALLOWED 2 #else 1 #end));
+		var threadCount:Int = Std.int(Math.max(1, getCPUThreadsCount() - 1));
 		#else
 		var threadCount:Int = 1;
 		#end
@@ -429,18 +486,14 @@ class LoadingState extends MusicBeatState
 		songsToPrepare = [];
 
 		initialThreadCompleted = false;
-		var threadsCompleted:Int = 0;
-		var threadsMax:Int = 0;
-		function completedThread()
-		{
-			threadsCompleted++;
-			if(threadsCompleted == threadsMax)
-			{
-				clearInvalids();
-				startThreads();
-				initialThreadCompleted = true;
-			}
-		}
+		// the threads must know the folder of the week before they look for its pictures
+		var weekDir:String = StageData.forceNextDirectory;
+		Paths.setCurrentLevel(weekDir != null && weekDir.length > 0 ? weekDir : 'shared');
+
+		saveMemory();
+		var known:Array<String> = loadMemory().get(memoryKey());
+		remembered = known != null ? known.copy() : [];
+		memoryChanged = false;
 
 		var song:SwagSong = PlayState.SONG;
 		var folder:String = Paths.formatToSongPath(Song.loadedSongName);
@@ -552,50 +605,36 @@ class LoadingState extends MusicBeatState
 			preloadCharacter(player1, prefixVocals);
 			if (!dontPreloadDefaultVoices && prefixVocals != null)
 			{
-				if(Paths.fileExists('$prefixVocals-Player.${Paths.SOUND_EXT}', SOUND, false, 'songs') && Paths.fileExists('$prefixVocals-Opponent.${Paths.SOUND_EXT}', SOUND, false, 'songs'))
-				{
-					songsToPrepare.push('$prefixVocals-Player');
-					songsToPrepare.push('$prefixVocals-Opponent');
-				}
-				else if(Paths.fileExists('$prefixVocals.${Paths.SOUND_EXT}', SOUND, false, 'songs'))
+				var hasPlayer:Bool = Paths.fileExists('$prefixVocals-Player.${Paths.SOUND_EXT}', SOUND, false, 'songs');
+				if(hasPlayer) songsToPrepare.push('$prefixVocals-Player');
+				if(Paths.fileExists('$prefixVocals-Opponent.${Paths.SOUND_EXT}', SOUND, false, 'songs')) songsToPrepare.push('$prefixVocals-Opponent');
+				if(!hasPlayer && Paths.fileExists('$prefixVocals.${Paths.SOUND_EXT}', SOUND, false, 'songs'))
 					songsToPrepare.push(prefixVocals);
 			}
 
-			if (player2 != player1)
-			{
-				threadsMax++;
-				threadPool.run(() -> {
-					try { preloadCharacter(player2, prefixVocals); } catch (e:Dynamic) {}
-					completedThread();
-				});
-			}
-			if (!stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
-			{
-				threadsMax++;
-				threadPool.run(() -> {
-					try { preloadCharacter(gfVersion); } catch (e:Dynamic) {}
-					completedThread();
-				});
-			}
+			// one after another: when they were in different threads, the loading could start before
+			// the second character was added to the list
+			if (player2 != player1) preloadCharacter(player2, prefixVocals);
+			if (!stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1) preloadCharacter(gfVersion);
 
-			if(threadsCompleted == threadsMax)
-			{
-				clearInvalids();
-				startThreads();
-				initialThreadCompleted = true;
-			}
+			clearInvalids();
+			startThreads();
+			initialThreadCompleted = true;
 			return true;
 		}, isIntrusive))
 		.onError((err:Dynamic) -> {
 			trace('ERROR! while preparing song: $err');
+			loaded = loadMax = 0;
+			initialThreadCompleted = true; // the song loads the rest itself, the loading screen must not stay forever
 		});
 	}
 
 	public static function clearInvalids()
 	{
+		addRemembered();
 		clearInvalidFrom(imagesToPrepare, 'images', '.png', IMAGE);
 		clearInvalidFrom(soundsToPrepare, 'sounds', '.${Paths.SOUND_EXT}', SOUND);
-		clearInvalidFrom(musicToPrepare, 'music',' .${Paths.SOUND_EXT}', SOUND);
+		clearInvalidFrom(musicToPrepare, 'music', '.${Paths.SOUND_EXT}', SOUND);
 		clearInvalidFrom(songsToPrepare, 'songs', '.${Paths.SOUND_EXT}', SOUND, 'songs');
 
 		for (arr in [imagesToPrepare, soundsToPrepare, musicToPrepare, songsToPrepare])
@@ -668,6 +707,7 @@ class LoadingState extends MusicBeatState
 
 	static function initThread(func:Void->Dynamic, traceData:String)
 	{
+		var lock:Mutex = mutex;
 		// trace('scheduled $func in threadPool');
 		#if debug
 		var threadSchedule = Sys.time();
@@ -689,9 +729,10 @@ class LoadingState extends MusicBeatState
 			catch(e:Dynamic) {
 				trace('ERROR! fail on preloading $traceData: $e');
 			}
-			// mutex.acquire();
+			// without the lock one of them could be lost, and the loading never ended
+			lock.acquire();
 			loaded++;
-			// mutex.release();
+			lock.release();
 		});
 	}
 

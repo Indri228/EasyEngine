@@ -57,7 +57,10 @@ class FunkinLua {
 	public var callbacks:Map<String, Dynamic> = new Map<String, Dynamic>();
 	public static var customFunctions:Map<String, Dynamic> = new Map<String, Dynamic>();
 
+	public var fileTime:Float = 0; // Easy Engine: to find changed files
+	public var madeTags:Array<String> = [];
 	public function new(scriptName:String) {
+		var timeStart:Float = Sys.time();
 		lua = LuaL.newstate();
 		LuaL.openlibs(lua);
 
@@ -67,6 +70,7 @@ class FunkinLua {
 		//LuaL.dostring(lua, CLENSE);
 
 		this.scriptName = scriptName.trim();
+		if(FileSystem.exists(this.scriptName)) fileTime = FileSystem.stat(this.scriptName).mtime.getTime();
 		var game:PlayState = PlayState.instance;
 		if(game != null) game.luaArray.push(this);
 
@@ -937,6 +941,7 @@ class FunkinLua {
 		Lua_helper.add_callback(lua, "makeLuaSprite", function(tag:String, ?image:String = null, ?x:Float = 0, ?y:Float = 0) {
 			tag = tag.replace('.', '');
 			LuaUtils.destroyObject(tag);
+			madeTags.push(tag);
 			var leSprite:ModchartSprite = new ModchartSprite(x, y);
 			if(image != null && image.length > 0)
 			{
@@ -948,6 +953,7 @@ class FunkinLua {
 		Lua_helper.add_callback(lua, "makeAnimatedLuaSprite", function(tag:String, ?image:String = null, ?x:Float = 0, ?y:Float = 0, ?spriteType:String = 'auto') {
 			tag = tag.replace('.', '');
 			LuaUtils.destroyObject(tag);
+			madeTags.push(tag);
 			var leSprite:ModchartSprite = new ModchartSprite(x, y);
 
 			if(image != null && image.length > 0)
@@ -1236,7 +1242,7 @@ class FunkinLua {
 				spr = LuaUtils.getVarInArray(LuaUtils.getPropertyLoop(split), split[split.length-1]);
 			}
 
-			if(spr != null) return spr.pixels.getPixel32(x, y);
+			if(spr != null) return Paths.getPixels(spr).getPixel32(x, y);
 			return FlxColor.BLACK;
 		});
 		Lua_helper.add_callback(lua, "startDialogue", function(dialogueFile:String, ?music:String = null) {
@@ -1573,6 +1579,7 @@ class FunkinLua {
 				Lua_helper.add_callback(lua, name, func);
 		}
 
+		var timeReady:Float = Sys.time();
 		try{
 			var isString:Bool = !FileSystem.exists(scriptName);
 			var result:Dynamic = null;
@@ -1584,11 +1591,8 @@ class FunkinLua {
 			var resultStr:String = Lua.tostring(lua, result);
 			if(resultStr != null && result != 0) {
 				trace(resultStr);
-				#if windows
-				lime.app.Application.current.window.alert(resultStr, 'Error on lua script!');
-				#else
-				luaTrace('$scriptName\n$resultStr', true, false, FlxColor.RED);
-				#end
+				backend.ScriptErrors.addLua(isString ? '?' : scriptName, '', resultStr);
+
 				lua = null;
 				return;
 			}
@@ -1597,6 +1601,7 @@ class FunkinLua {
 			trace(e);
 			return;
 		}
+		if(EasyMods.hasArg('-bench')) Sys.println('TEST lua ' + scriptName + ' prepare ' + Math.round((timeReady - timeStart) * 10000) / 10 + ' ms, file ' + Math.round((Sys.time() - timeReady) * 10000) / 10 + ' ms');
 		trace('lua file loaded succesfully:' + scriptName);
 
 		call('onCreate', []);
@@ -1630,7 +1635,7 @@ class FunkinLua {
 			// Checks if it's not successful, then show a error.
 			if (status != Lua.LUA_OK) {
 				var error:String = getErrorMessage(status);
-				luaTrace("ERROR (" + func + "): " + error, false, false, FlxColor.RED);
+				backend.ScriptErrors.addLua(scriptName, func, error);
 				return LuaUtils.Function_Continue;
 			}
 

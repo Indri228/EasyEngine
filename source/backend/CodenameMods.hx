@@ -168,6 +168,10 @@ class CodenameMods
 		}
 		else if(key.startsWith('images/icons/') && key.endsWith('.png'))
 			path = folder + key.substr(0, key.length - 4) + '/icon.png';
+		else if(key.startsWith('images/game/notes/') && key.endsWith('.xml')) // the mod has only the picture, the rest is taken from the engine
+		{
+			if(isUsualNotes(folder + key.substr(0, key.length - 4) + '.png')) path = Paths.getSharedPath('images/codename/notes.xml');
+		}
 		else if(key.startsWith('images/storymenu/'))
 		{
 			var week:String = Path.withoutExtension(key.substr('images/storymenu/'.length));
@@ -176,6 +180,38 @@ class CodenameMods
 		return (path != null && FileSystem.exists(path)) ? path : null;
 		#else
 		return null;
+		#end
+	}
+
+	// is there an arrow skin that can be used
+	public static function hasNotes(mod:String, name:String):Bool
+	{
+		#if MODS_ALLOWED
+		var file:String = Paths.mods('$mod/images/game/notes/$name');
+		return FileSystem.exists('$file.png') && (FileSystem.exists('$file.xml') || isUsualNotes('$file.png'));
+		#else
+		return false;
+		#end
+	}
+
+	// a repainted picture of the usual arrows: they have the same size and places
+	static function isUsualNotes(picture:String):Bool
+	{
+		#if sys
+		if(!FileSystem.exists(picture)) return false;
+		var file = File.read(picture, true);
+		file.bigEndian = true;
+		var result:Bool = false;
+		try
+		{
+			file.seek(16, SeekBegin); // the size is always here in png
+			result = file.readInt32() == 1496 && file.readInt32() == 759;
+		}
+		catch(e:Dynamic) {}
+		file.close();
+		return result;
+		#else
+		return false;
 		#end
 	}
 
@@ -440,7 +476,7 @@ class CodenameMods
 		}
 
 		var strumSkin:String = null;
-		if(FileSystem.exists(Paths.mods('$mod/images/game/notes/default.png'))) strumSkin = 'game/notes/default';
+		if(hasNotes(mod, 'default')) strumSkin = 'game/notes/default';
 
 		var result:SwagSong = {
 			song: song.name,

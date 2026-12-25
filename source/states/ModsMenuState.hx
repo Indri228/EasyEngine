@@ -32,6 +32,7 @@ class ModsMenuState extends MusicBeatState
 	var buttons:Array<MenuButton> = [];
 	var settingsButton:MenuButton;
 
+	var infoText:FlxText;
 	var bgTitle:FlxSprite;
 	var bgDescription:FlxSprite;
 	var bgButtons:FlxSprite;
@@ -198,6 +199,10 @@ class ModsMenuState extends MusicBeatState
 		modDesc.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT);
 		add(modDesc);
 
+		infoText = new FlxText(bgDescription.x + 15, bgDescription.y + bgDescription.height - 160, bgDescription.width - 30, "", 20);
+		infoText.setFormat(Paths.font("vcr.ttf"), 20, 0xFFC6FF4A, LEFT);
+		add(infoText);
+
 		var myHeight = 100;
 		modRestartText = new FlxText(bgDescription.x + 15, bgDescription.y + bgDescription.height - myHeight - 25, bgDescription.width - 30, Language.getPhrase('mod_restart', '* Moving or Toggling On/Off this Mod will restart the game.'), 16);
 		modRestartText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, RIGHT);
@@ -283,6 +288,11 @@ class ModsMenuState extends MusicBeatState
 				button.bg.color = modsList.enabled.contains(modsGroup.members[curSelectedMod].folder) ? FlxColor.GREEN : 0xFFFF6666;
 		};
 
+		// Easy Engine: delete the mod
+		var deleteButton = new MenuButton(buttonsX - 100, buttonsY, 80, 80, Paths.image('modsMenuTrash'), askToDelete);
+		add(deleteButton);
+		buttons.unshift(deleteButton);
+
 		if(modsList.all.length < 1)
 		{
 			for (btn in buttons) btn.enabled = false;
@@ -307,6 +317,13 @@ class ModsMenuState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
+		if(infoText != null && shownSize == -1 && modsList.all.length > 0 && getSize(modsGroup.members[curSelectedMod].folder) >= 0) updateInfo();
+		if(FlxG.keys.justPressed.DELETE && modsList.all.length > 0)
+		{
+			askToDelete();
+			return;
+		}
+
 		if(controls.BACK && hoveringOnMods)
 		{
 			saveTxt();
@@ -470,7 +487,7 @@ class ModsMenuState extends MusicBeatState
 						hoveringOnMods = false;
 						var button = getButton();
 						button.ignoreCheck = button.onFocus = false;
-						curSelectedButton = 0;
+						curSelectedButton = 1; // 0 is the trash
 						changeSelectedButton();
 					}
 				}
@@ -522,7 +539,7 @@ class ModsMenuState extends MusicBeatState
 						{
 							var button = getButton();
 							button.ignoreCheck = button.onFocus = false;
-							curSelectedButton = 0;
+							curSelectedButton = 1; // 0 is the trash
 							changeSelectedButton();
 						}
 					}
@@ -694,9 +711,101 @@ class ModsMenuState extends MusicBeatState
 		modName.y = modNameInitialY - (modName.height / 2);
 		modRestartText.visible = curMod.mustRestart;
 		modDesc.text = curMod.desc;
+		updateInfo();
 
 		for (button in buttons) if(button.focusChangeCallback != null) button.focusChangeCallback(button.onFocus);
 		settingsButton.enabled = (curMod.settings != null && curMod.settings.length > 0);
+	}
+
+	// ---------------- Easy Engine: size, time and deleting ----------------
+	static var sizes:Map<String, Float> = [];
+	static var counting:Array<String> = [];
+	static var mutex:sys.thread.Mutex = new sys.thread.Mutex();
+	var shownSize:Float = -2;
+
+	static function countSize(folder:String)
+	{
+		if(counting.contains(folder)) return;
+		counting.push(folder);
+		sys.thread.Thread.create(function()
+		{
+			var size:Float = 0;
+			var folders:Array<String> = [Paths.mods(folder)];
+			while(folders.length > 0)
+			{
+				var path:String = folders.pop();
+				try
+				{
+					for (name in FileSystem.readDirectory(path))
+					{
+						var file:String = path + '/' + name;
+						if(FileSystem.isDirectory(file)) folders.push(file);
+						else size += FileSystem.stat(file).size;
+					}
+				}
+				catch(e:Dynamic) {}
+			}
+			mutex.acquire();
+			sizes.set(folder, size);
+			mutex.release();
+		});
+	}
+
+	static function getSize(folder:String):Float
+	{
+		mutex.acquire();
+		var size:Null<Float> = sizes.get(folder);
+		mutex.release();
+		return size != null ? size : -1;
+	}
+
+	static function formatSize(size:Float):String
+	{
+		if(size < 0) return '...';
+		if(size >= 1073741824) return Language.getPhrase('mod_size_gb', '{1} GB', [CoolUtil.floorDecimal(size / 1073741824, 2)]);
+		return Language.getPhrase('mod_size_mb', '{1} MB', [CoolUtil.floorDecimal(size / 1048576, 1)]);
+	}
+
+	function updateInfo()
+	{
+		var curMod:ModItem = modsGroup.members[curSelectedMod];
+		if(curMod == null || infoText == null) return;
+		shownSize = getSize(curMod.folder);
+		if(shownSize < 0) countSize(curMod.folder);
+		var stats = backend.GameStats.getMod(curMod.folder);
+		infoText.text = Language.getPhrase('mod_info', 'Size: {1}   Played: {2}   Songs finished: {3}', [formatSize(shownSize), backend.GameStats.formatTime(stats.time), stats.songs]);
+	}
+
+	function askToDelete()
+	{
+		var curMod:ModItem = modsGroup.members[curSelectedMod];
+		if(curMod == null || subState != null) return;
+		FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
+		openSubState(new substates.ModDeleteSubState(curMod.name, formatSize(getSize(curMod.folder)), function() deleteMod(curMod)));
+	}
+
+	function deleteMod(curMod:ModItem)
+	{
+		var folder:String = curMod.folder;
+		var path:String = Paths.mods(folder);
+		if(folder.trim().length < 1 || folder.contains('..') || folder.contains('/') || folder.contains('\\') || !FileSystem.isDirectory(path)) return;
+
+		if(!backend.Native.moveToBin(FileSystem.absolutePath(path)) || FileSystem.exists(path))
+		{
+			EasyMods.showError(Language.getPhrase('mod_delete_error', 'Could not delete the mod, its files are in use'));
+			return;
+		}
+		modsList.all.remove(folder);
+		modsList.enabled.remove(folder);
+		modsList.disabled.remove(folder);
+		mutex.acquire();
+		sizes.remove(folder);
+		mutex.release();
+		counting.remove(folder);
+		FlxG.sound.play(Paths.sound('cancelMenu'));
+		modsGroup.remove(curMod, true);
+		curSelectedMod = Std.int(Math.max(0, Math.min(curSelectedMod, modsList.all.length - 1)));
+		reload();
 	}
 
 	var centerMod:Int = 2;

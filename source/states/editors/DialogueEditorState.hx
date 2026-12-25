@@ -26,6 +26,7 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 	var unsavedProgress:Bool = false;
 
 	override function create() {
+		EasyUI.begin();
 		persistentUpdate = persistentDraw = true;
 		FlxG.camera.bgColor = FlxColor.fromHSL(0, 0, 0.5);
 
@@ -64,17 +65,17 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 		addEditorBox();
 		FlxG.mouse.visible = true;
 
-		var addLineText:FlxText = new FlxText(10, 10, FlxG.width - 20, 'Press O to remove the current dialogue line, Press P to add another line after the current one.', 8);
+		var addLineText:FlxText = new FlxText(10, 40, FlxG.width - 20, 'Press O to remove the current dialogue line, Press P to add another line after the current one.', 8);
 		addLineText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		addLineText.scrollFactor.set();
 		add(addLineText);
 
-		selectedText = new FlxText(10, 32, FlxG.width - 20, '', 8);
+		selectedText = new FlxText(10, 64, FlxG.width - 20, '', 8);
 		selectedText.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		selectedText.scrollFactor.set();
 		add(selectedText);
 
-		animText = new FlxText(10, 62, FlxG.width - 20, '', 8);
+		animText = new FlxText(10, 94, FlxG.width - 20, '', 8);
 		animText.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		animText.scrollFactor.set();
 		add(animText);
@@ -83,6 +84,7 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 		daText.setScale(0.7);
 		add(daText);
 		changeText();
+		EasyUI.dress(cast members);
 		super.create();
 	}
 
@@ -199,9 +201,9 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 		characterAnimSpeed();
 
 		if(character.animation.curAnim != null && character.jsonFile.animations != null) {
-			animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+			animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [character.jsonFile.animations[curAnim].anim, curAnim + 1, character.jsonFile.animations.length]);
 		} else {
-			animText.text = 'ERROR! NO ANIMATIONS FOUND';
+			animText.text = EasyUI.tr('ERROR! NO ANIMATIONS FOUND');
 		}
 	}
 
@@ -249,9 +251,9 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 					curAnim = 0;
 					if(character.jsonFile.animations.length > curAnim && character.jsonFile.animations[curAnim] != null) {
 						character.playAnim(character.jsonFile.animations[curAnim].anim, daText.finishedText);
-						animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+						animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [character.jsonFile.animations[curAnim].anim, curAnim + 1, character.jsonFile.animations.length]);
 					} else {
-						animText.text = 'ERROR! NO ANIMATIONS FOUND';
+						animText.text = EasyUI.tr('ERROR! NO ANIMATIONS FOUND');
 					}
 					characterAnimSpeed();
 				}
@@ -335,7 +337,7 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 						character.playAnim(animToPlay, daText.finishedText);
 						dialogueFile.dialogue[curSelected].expression = animToPlay;
 					}
-					animText.text = 'Animation: ' + animToPlay + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+					animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [animToPlay, curAnim + 1, character.jsonFile.animations.length]);
 				}
 				if(controlText[i]) {
 					changeText(negaMult[i]);
@@ -395,12 +397,12 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 
 			var selectedAnim:String = character.jsonFile.animations[curAnim].anim;
 			character.playAnim(selectedAnim, daText.finishedText);
-			animText.text = 'Animation: $selectedAnim (${curAnim + 1} / ${character.jsonFile.animations.length} ) - Press W or S to scroll';
+			animText.text = EasyUI.tr('Animation: {1} ({2} / {3}) - Press W or S to scroll', [selectedAnim, curAnim + 1, character.jsonFile.animations.length]);
 		}
-		else animText.text = 'ERROR! NO ANIMATIONS FOUND';
+		else animText.text = EasyUI.tr('ERROR! NO ANIMATIONS FOUND');
 		characterAnimSpeed();
 
-		selectedText.text = 'Line: (' + (curSelected + 1) + ' / ' + dialogueFile.dialogue.length + ') - Press A or D to scroll';
+		selectedText.text = EasyUI.tr('Line: ({1} / {2}) - Press A or D to scroll', [curSelected + 1, dialogueFile.dialogue.length]);
 	}
 
 	function characterAnimSpeed() {

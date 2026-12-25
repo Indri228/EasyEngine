@@ -175,12 +175,12 @@ class EventMetaNote extends MetaNote
 		if(events.length == 1)
 		{
 			var event = events[0];
-			eventText.text = 'Event: ${event[0]} ($myTime ms)\nValue 1: ${event[1]}\nValue 2: ${event[2]}';
+			eventText.text = EasyUI.tr('Event: {1} ({2} ms)\nValue 1: {3}\nValue 2: {4}', [event[0], myTime, event[1], event[2]]);
 		}
 		else if(events.length > 1)
 		{
 			var eventNames:Array<String> = [for (event in events) event[0]];
-			eventText.text = '${events.length} Events ($myTime ms):\n${eventNames.join(', ')}';
+			eventText.text = EasyUI.tr('{1} Events ({2} ms)', [events.length, myTime]) + ':\n' + eventNames.join(', ');
 		}
 		else eventText.text = 'ERROR FAILSAFE';
 	}

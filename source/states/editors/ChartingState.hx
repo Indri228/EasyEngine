@@ -136,9 +136,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	var chartEditorSave:FlxSave;
 	var mainBox:PsychUIBox;
-	var mainBoxPosition:FlxPoint = FlxPoint.get(920, 40);
+	var mainBoxPosition:FlxPoint = FlxPoint.get(845, 15);
 	var infoBox:PsychUIBox;
-	var infoBoxPosition:FlxPoint = FlxPoint.get(1000, 360);
+	var infoBoxPosition:FlxPoint = FlxPoint.get(1000, 420);
 	var upperBox:PsychUIBox;
 	
 	var camUI:FlxCamera;
@@ -218,6 +218,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	override function create()
 	{
+		EasyUI.begin(1.4, 14);
 		if(Difficulty.list.length < 1) Difficulty.resetList();
 		_keysPressedBuffer.resize(keysArray.length);
 
@@ -259,6 +260,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		createGrids();
 
+		chartStage = new ChartStage(15, 480);
+		add(chartStage);
+
 		waveformSprite = new FlxSprite(gridBg.x + (SHOW_EVENT_COLUMN ? GRID_SIZE : 0), 0).makeGraphic(1, 1, 0x00FFFFFF);
 		waveformSprite.scrollFactor.x = 0;
 		waveformSprite.visible = false;
@@ -291,7 +295,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		eventLockOverlay.updateHitbox();
 		add(eventLockOverlay);
 
-		timeLine = new FlxSprite(gridBg.x, 0).makeGraphic(1, 1, FlxColor.WHITE);
+		timeLine = new FlxSprite(gridBg.x, 0).makeGraphic(1, 1, EasyUI.ACCENT);
 		timeLine.setGraphicSize(Std.int(gridBg.width), 4);
 		timeLine.updateHitbox();
 		timeLine.screenCenter(Y);
@@ -367,7 +371,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		}
 		prevGridBg.stripes = nextGridBg.stripes = gridBg.stripes = gridStripes;
 		
-		selectionBox = new FlxSprite().makeGraphic(1, 1, FlxColor.CYAN);
+		selectionBox = new FlxSprite().makeGraphic(1, 1, EasyUI.GREEN);
 		selectionBox.alpha = 0.4;
 		selectionBox.blend = ADD;
 		selectionBox.scrollFactor.set();
@@ -377,7 +381,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		infoBox = new PsychUIBox(infoBoxPosition.x, infoBoxPosition.y, 220, 220, ['Information']);
 		infoBox.scrollFactor.set();
 		infoBox.cameras = [camUI];
-		infoText = new FlxText(15, 15, 230, '', 16);
+		infoText = new FlxText(15, 12, 240, '', 16);
+		infoText.font = Paths.font('vcr.ttf');
 		infoText.scrollFactor.set();
 		infoBox.getTab('Information').menu.add(infoText);
 		add(infoBox);
@@ -397,12 +402,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		add(autoSaveIcon);
 
 		// save data positions for the UI boxes
-		if(chartEditorSave.data.mainBoxPosition != null && chartEditorSave.data.mainBoxPosition.length > 1)
-			mainBox.setPosition(chartEditorSave.data.mainBoxPosition[0], chartEditorSave.data.mainBoxPosition[1]);
-		if(chartEditorSave.data.infoBoxPosition != null && chartEditorSave.data.infoBoxPosition.length > 1)
-			infoBox.setPosition(chartEditorSave.data.infoBoxPosition[0], chartEditorSave.data.infoBoxPosition[1]);
+		if(chartEditorSave.data.easyMainBoxPosition != null && chartEditorSave.data.easyMainBoxPosition.length > 1)
+			mainBox.setPosition(chartEditorSave.data.easyMainBoxPosition[0], chartEditorSave.data.easyMainBoxPosition[1]);
+		if(chartEditorSave.data.easyInfoBoxPosition != null && chartEditorSave.data.easyInfoBoxPosition.length > 1)
+			infoBox.setPosition(chartEditorSave.data.easyInfoBoxPosition[0], chartEditorSave.data.easyInfoBoxPosition[1]);
 
-		upperBox = new PsychUIBox(40, 40, 330, 300, ['File', 'Edit', 'View']);
+		upperBox = new PsychUIBox(10, 40, 330, 300, ['File', 'Edit', 'View']);
 		upperBox.scrollFactor.set();
 		upperBox.isMinimized = true;
 		upperBox.minimizeOnFocusLost = true;
@@ -412,6 +417,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		add(upperBox);
 
 		outputTxt = new FlxText(25, FlxG.height - 50, FlxG.width - 50, '', 20);
+		outputTxt.font = Paths.font('vcr.ttf');
 		outputTxt.borderSize = 2;
 		outputTxt.borderStyle = OUTLINE_FAST;
 		outputTxt.scrollFactor.set();
@@ -440,6 +446,24 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		addEditTab();
 		addViewTab();
 		//
+
+		// Easy Engine look
+		mainBox.grow(420, 392);
+		for (tab in mainBox.tabs) EasyUI.growGroup(tab.menu);
+		infoBox.grow(265, 230);
+		upperBox.grow(420, 300);
+		upperBox.bg.alpha = 0; //the buttons are enough
+		for (tab in upperBox.tabs)
+		{
+			for (member in tab.menu.members)
+			{
+				var btn:PsychUIButton = cast member;
+				var newY:Float = tab.menu.y + (btn.y - tab.menu.y) * EasyUI.SCALE;
+				btn.normalStyle.bgAlpha = 0.97;
+				btn.grow(250, 28);
+				btn.setPosition(tab.menu.x + tab.x - upperBox.x, newY);
+			}
+		}
 
 		loadMusic();
 		reloadNotesDropdowns();
@@ -473,9 +497,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		stageDropDown.list = loadFileList('stages/', 'data/stageList.txt');
 		onChartLoaded();
 
-		var tipText:FlxText = new FlxText(FlxG.width - 210, FlxG.height - 30, 200, 'Press F1 for Help', 20);
+		var tipText:FlxText = new FlxText(FlxG.width - 210, FlxG.height - 30, 200, EasyUI.tr('Press F1 for Help'), 20);
 		tipText.cameras = [camUI];
-		tipText.setFormat(null, 16, FlxColor.WHITE, RIGHT);
+		tipText.setFormat(Paths.font('vcr.ttf'), 16, FlxColor.WHITE, RIGHT);
 		tipText.borderColor = FlxColor.BLACK;
 		tipText.scrollFactor.set();
 		tipText.borderSize = 1;
@@ -488,7 +512,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		tipBg.updateHitbox();
 		tipBg.scrollFactor.set();
 		tipBg.visible = tipBg.active = false;
-		tipBg.alpha = 0.6;
+		tipBg.alpha = 0.85;
 		add(tipBg);
 		
 		fullTipText = new FlxText(0, 0, FlxG.width - 200);
@@ -526,12 +550,54 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			"Ctrl + V - Paste Copied Notes",
 			"Ctrl + A - Select all in current Section",
 			"Ctrl + S - Quicksave",
-		].join('\n');
+		].map((line:String) -> EasyUI.tr(line)).join('\n');
 		fullTipText.screenCenter();
 		add(fullTipText);
 		super.create();
+		if(EasyMods.hasArg('-charttour')) showEverything();
 	}
 
+	// Easy Engine: test key -charttour, shows all tabs, menus and dialogs one by one
+	function showEverything()
+	{
+		var steps:Array<Void->Void> = [];
+		for (i in 0...mainBox.tabs.length) steps.push(function()
+		{
+			mainBox.selectedIndex = i;
+			mainBox.forceCheckNext = true;
+		});
+		steps.push(function()
+		{
+			playerDropDown.showDropDown(true);
+			showOutput('Nothing to paste!', true);
+		});
+		steps.push(function()
+		{
+			playerDropDown.showDropDown(false);
+			mainBox.selectedName = 'Events';
+			mainBox.forceCheckNext = true;
+			eventDescriptionText.text = EasyUI.tr(defaultEvents[13][1]);
+			showOutput(EasyUI.tr('Undo #{1}: {2}', [1, EasyUI.tr(cast ADD_NOTE)]));
+		});
+		for (i in 0...upperBox.tabs.length) steps.push(function()
+		{
+			upperBox.isMinimized = false;
+			upperBox.selectedIndex = i;
+			upperBox.bg.visible = true;
+			updateUpperBoxBg();
+		});
+		for (name in ['Theme...', 'Waveform...', 'Go to...', 'Autosave Settings...', 'New']) steps.push(function()
+		{
+			if(subState != null) closeSubState();
+			for (tab in upperBox.tabs)
+				for (member in tab.menu.members)
+					if(cast(member, PsychUIButton).label.trim() == EasyUI.tr(name)) cast(member, PsychUIButton).onClick();
+		});
+		steps.push(function() if(subState != null) closeSubState());
+		new FlxTimer().start(2, function(timer:FlxTimer) steps[timer.elapsedLoops - 1](), steps.length);
+	}
+
+	var chartStage:ChartStage; //Easy Engine: the singers in the corner
 	var gridColors:Array<FlxColor>;
 	var gridColorsOther:Array<FlxColor>;
 	function changeTheme(changeTo:ChartingTheme, ?doSave:Bool = true)
@@ -560,9 +626,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				gridColors = [CoolUtil.colorFromString(chartEditorSave.data.customGridColors[0]), CoolUtil.colorFromString(chartEditorSave.data.customGridColors[1])];
 				gridColorsOther = [CoolUtil.colorFromString(chartEditorSave.data.customNextGridColors[0]), CoolUtil.colorFromString(chartEditorSave.data.customNextGridColors[1])];
 			default:
-				bg.color = 0xFF303030;
-				gridColors = [0xFFDFDFDF, 0xFFBFBFBF];
-				gridColorsOther = [0xFF5F5F5F, 0xFF4A4A4A];
+				bg.color = 0xFF15402A;
+				gridColors = [0xFF2B5C40, 0xFF214A33];
+				gridColorsOther = [0xFF17301F, 0xFF112618];
 		}
 
 		if(theme != oldTheme || theme == CUSTOM)
@@ -1150,7 +1216,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						positionNoteYOnTime(event, secNum);
 					}
 					loadSection();
-					showOutput('Zoom: ${Math.round(curZoom * 100)}%');
+					showOutput(EasyUI.tr('Zoom: {1}%', [Math.round(curZoom * 100)]));
 					updateScrollY();
 				}
 			}
@@ -1430,11 +1496,11 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var curTime:String = FlxStringUtil.formatTime(Conductor.songPosition / 1000, true);
 			var songLength:String = (FlxG.sound.music != null) ? FlxStringUtil.formatTime(FlxG.sound.music.length / 1000, true) : '???';
 			var str:String =  '$curTime / $songLength' +
-							  '\n\nSection: $curSec' +
-							  '\nBeat: $curBeat' +
-							  '\nStep: $curStep' +
-							  '\n\nBeat Snap: ${curQuant} / 16' +
-							  '\nSelected: ${selectedNotes.length}';
+							  '\n\n' + EasyUI.tr('Section:') + ' $curSec' +
+							  '\n' + EasyUI.tr('Beat:') + ' $curBeat' +
+							  '\n' + EasyUI.tr('Step:') + ' $curStep' +
+							  '\n\n' + EasyUI.tr('Beat Snap:') + ' ${curQuant} / 16' +
+							  '\n' + EasyUI.tr('Selected:') + ' ${selectedNotes.length}';
 
 			if(str != infoText.text)
 			{
@@ -1455,6 +1521,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				{
 					if(canPlayHitSound)
 					{
+						chartStage.sing(note.mustPress, note.noteData, Math.max(Conductor.stepCrochet * 2, note.sustainLength) / 1000 / playbackRate);
 						if(hitSoundPlayer && note.mustPress)
 						{
 							FlxG.sound.play(Paths.sound('hitsound'), hitsoundPlayerStepper.value);
@@ -1484,6 +1551,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			if(metronomeStepper.value > 0 && lastBeatHit != curBeat)
 				FlxG.sound.play(Paths.sound('Metronome_Tick'), metronomeStepper.value);
 
+			if(canPlayHitSound && lastBeatHit != curBeat) chartStage.beat();
 			lastBeatHit = curBeat;
 		}
 
@@ -1642,6 +1710,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	function showOutput(message:String, isError:Bool = false)
 	{
+		message = EasyUI.tr(message);
 		trace(message);
 		outputTxt.text = message;
 		outputTxt.y = FlxG.height - outputTxt.height - 30;
@@ -1649,12 +1718,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		if(isError)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'), 0.6);
-			outputTxt.color = FlxColor.RED;
+			outputTxt.color = 0xFFFF6B7A;
 		}
 		else
 		{
 			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
-			outputTxt.color = FlxColor.WHITE;
+			outputTxt.color = EasyUI.LIGHT;
 		}
 	}
 
@@ -1716,7 +1785,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		{
 			var eventNote:EventMetaNote = cast (selectedNotes[0], EventMetaNote);
 			curEventSelected = Std.int(FlxMath.bound(curEventSelected, 0, eventNote.events.length - 1));
-			selectedEventText.text = 'Selected Event: ${curEventSelected + 1} / ${eventNote.events.length}';
+			selectedEventText.text = EasyUI.tr('Selected Event: {1} / {2}', [curEventSelected + 1, eventNote.events.length]);
 			selectedEventText.visible = true;
 			
 			var myEvent:Array<String> = eventNote.events[curEventSelected];
@@ -1912,6 +1981,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			FlxG.sound.music.pause();
 			vocals.pause();
 			opponentVocals.pause();
+			chartStage.stop();
 		}
 
 		for (note in strumLineNotes)
@@ -2482,11 +2552,11 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		
 						note.updateHitbox();
 					}
-					if(noteTextureInputText.text.trim().length > 0) showOutput('Reloaded notes to: "$textureLoad"');
+					if(noteTextureInputText.text.trim().length > 0) showOutput(EasyUI.tr('Reloaded notes to: "{1}"', [textureLoad]));
 					else showOutput('Reloaded notes to default texture');
 					
 				}
-				else showOutput('ERROR: "$textureLoad" not found.', true);
+				else showOutput(EasyUI.tr('ERROR: "{1}" not found.', [textureLoad]), true);
 			}
 		};
 
@@ -2533,7 +2603,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var eventSelected:Array<String> = eventsList[id];
 			var eventName:String = eventSelected[0];
 			var description:String = eventSelected[1];
-			eventDescriptionText.text = description;
+			eventDescriptionText.text = EasyUI.tr(description);
 			if(selectedNotes.length > 1)
 			{
 				for (note in selectedNotes)
@@ -2610,9 +2680,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		{
 			genericEventButton(function(event:EventMetaNote) curEventSelected = FlxMath.wrap(curEventSelected + 1, 0, event.events.length - 1));
 		}, 20);
-		removeButton.normalStyle.bgColor = FlxColor.RED;
+		removeButton.normalStyle.bgColor = EasyUI.DANGER;
 		removeButton.normalStyle.textColor = FlxColor.WHITE;
-		addButton.normalStyle.bgColor = FlxColor.GREEN;
+		addButton.normalStyle.bgColor = EasyUI.GREEN;
 		addButton.normalStyle.textColor = FlxColor.WHITE;
 
 		selectedEventText = new FlxText(150, objY + 30, 150, '');
@@ -2824,11 +2894,11 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				}
 
 				var str:String = '';
-				if(notesCopyNum > 0) str += 'Notes Copied: $notesCopyNum';
+				if(notesCopyNum > 0) str += EasyUI.tr('Notes Copied: {1}', [notesCopyNum]);
 				if(eventsCopyNum > 0)
 				{
 					if(str.length > 0) str += '\n';
-					str += 'Events Copied: $eventsCopyNum';
+					str += EasyUI.tr('Events Copied: {1}', [eventsCopyNum]);
 				}
 	
 				if(str.length > 0) showOutput(str);
@@ -2867,7 +2937,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		});
 
 		objY += 25;
-		changeBpmStepper = new PsychUINumericStepper(objX, objY, 1, 0, 1, 400, 3);
+		changeBpmStepper = new PsychUINumericStepper(objX, objY, 1, 0, 1, 400, 3, 75);
 		changeBpmStepper.onValueChange = function()
 		{
 			var sec = getCurChartSection();
@@ -2915,7 +2985,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			}
 			softReloadNotes(true);
 		});
-		clearButton.normalStyle.bgColor = FlxColor.RED;
+		clearButton.normalStyle.bgColor = EasyUI.DANGER;
 		clearButton.normalStyle.textColor = FlxColor.WHITE;
 
 		objY += 25;
@@ -2933,8 +3003,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			copiedNotes = lastCopiedNotes;
 			copiedEvents = lastCopiedEvents;
 		});
-		copyLastSecButton.resize(80, 26);
-		copyLastSecStepper = new PsychUINumericStepper(objX + 110, objY + 2, 1, 1, -999, 999, 0);
+		copyLastSecButton.resize(100, 20);
+		copyLastSecStepper = new PsychUINumericStepper(objX + 110, objY + 1, 1, 1, -999, 999, 0);
 		
 		objY += 40;
 		var swapSectionButton:PsychUIButton = new PsychUIButton(objX, objY, 'Swap Section', function()
@@ -3154,11 +3224,11 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			}
 
 			var str:String = '';
-			if(nts.length > 0) str += 'Notes Added: ${nts.length}';
+			if(nts.length > 0) str += EasyUI.tr('Notes Added: {1}', [nts.length]);
 			if(evs.length > 0)
 			{
 				if(str.length > 0) str += '\n';
-				str += 'Events Added: ${evs.length}';
+				str += EasyUI.tr('Events Added: {1}', [evs.length]);
 			}
 
 			if(str.length > 0) showOutput(str);
@@ -3220,7 +3290,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				Song.chartPath = diff ? curdiff : cur;
 				reloadNotesDropdowns();
 				prepareReload();
-				showOutput('Opened chart "${diff ? curdiff : cur}" successfully!');
+				showOutput(EasyUI.tr('Opened chart "{1}" successfully!', [diff ? curdiff : cur]));
 			}
 					
 			if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Warning: Any unsaved progress\nwill be lost.', func));
@@ -3230,7 +3300,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		objY += 65;
 		//(x:Float = 0, y:Float = 0, step:Float = 1, defValue:Float = 0, min:Float = -999, max:Float = 999, decimals:Int = 0, ?wid:Int = 60, ?isPercent:Bool = false)
-		bpmStepper = new PsychUINumericStepper(objX, objY, 1, 1, 1, 400, 3);
+		bpmStepper = new PsychUINumericStepper(objX, objY, 1, 1, 1, 400, 3, 75);
 		bpmStepper.onValueChange = function()
 		{
 			var oldTimes:Array<Float> = cachedSectionTimes.copy();
@@ -3359,7 +3429,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						Song.chartPath = fileDialog.path;
 						reloadNotesDropdowns();
 						prepareReload();
-						showOutput('Opened chart "${Song.chartPath}" successfully!');
+						showOutput(EasyUI.tr('Opened chart "{1}" successfully!', [Song.chartPath]));
 					}
 					
 					if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Warning: Any unsaved progress\nwill be lost.', func));
@@ -3367,7 +3437,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				}
 				catch(e:Exception)
 				{
-					showOutput('Error: ${e.message}', true);
+					showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 					trace(e.stack);
 				}
 			});
@@ -3443,7 +3513,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 									reloadNotesDropdowns();
 									prepareReload();
 	
-									showOutput('Opened autosave "$autosaveName" successfully!');
+									showOutput(EasyUI.tr('Opened autosave "{1}" successfully!', [autosaveName]));
 								}
 								
 								if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Warning: Any unsaved progress\nwill be lost.', func));
@@ -3451,7 +3521,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 							}
 							catch(e:Exception)
 							{
-								showOutput('Error on loading autosave: ${e.message}', true);
+								showOutput(EasyUI.tr('Error on loading autosave: {1}', [e.message]), true);
 							}
 						}
 						else showOutput('Error! Autosave file selected could not be found, huh??', true);
@@ -3517,7 +3587,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 									state.close();
 									showOutput('Events loaded successfully!');
 								});
-								btn.normalStyle.bgColor = FlxColor.RED;
+								btn.normalStyle.bgColor = EasyUI.DANGER;
 								btn.normalStyle.textColor = FlxColor.WHITE;
 								btn.screenCenter(X);
 								btn.x -= 125;
@@ -3547,7 +3617,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					}
 					catch(e:Exception)
 					{
-						showOutput('Error: ${e.message}', true);
+						showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 						trace(e.stack);
 					}
 				});
@@ -3591,7 +3661,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	
 				updateChartData();
 				fileDialog.save('events.json', PsychJsonPrinter.print({events: PlayState.SONG.events, format: 'psych_v1'}, ['events']),
-					function() showOutput('Events saved successfully to: ${fileDialog.path}'), null,
+					function() showOutput(EasyUI.tr('Events saved successfully to: {1}', [fileDialog.path])), null,
 					function() showOutput('Error on saving events!', true));
 			}, btnWid);
 			btn.text.alignment = LEFT;
@@ -3622,7 +3692,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					}
 					catch(e:Exception)
 					{
-						showOutput('Error: ${e.message}', true);
+						showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 						trace(e.stack);
 					}
 				}
@@ -3672,12 +3742,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 									overwriteCheck(metadataFile, '$chartName-metadata.json', PsychJsonPrinter.print(pack.metadata, ['characters', 'difficulties', 'timeChanges']), function()
 									{
 										if(overwriteSavedSomething)
-											showOutput('Files saved successfully to: $path!');
+											showOutput(EasyUI.tr('Files saved successfully to: {1}!', [path]));
 									});
 								});
 								state.close();
 							});
-							btn.normalStyle.bgColor = FlxColor.GREEN;
+							btn.normalStyle.bgColor = EasyUI.GREEN;
 							btn.normalStyle.textColor = FlxColor.WHITE;
 							btn.cameras = state.cameras;
 							state.add(btn);
@@ -3713,7 +3783,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				}
 				catch(e:Exception)
 				{
-					showOutput('Error: ${e.message}', true);
+					showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 					trace(e.stack);
 				}
 			});
@@ -3816,7 +3886,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 											overwriteCheck('$path/$songName-metadata.json', '$songName-metadata.json', PsychJsonPrinter.print(pack.metadata, ['characters', 'difficulties', 'timeChanges']), function()
 											{
 												if(overwriteSavedSomething)
-													showOutput('Files saved successfully to: $path!');
+													showOutput(EasyUI.tr('Files saved successfully to: {1}!', [path]));
 											});
 										});
 									});
@@ -3825,12 +3895,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 							}
 							catch(e:Exception)
 							{
-								showOutput('Error: ${e.message}', true);
+								showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 								trace(e.stack);
 							}
 							state.close();
 						});
-						btn.normalStyle.bgColor = FlxColor.GREEN;
+						btn.normalStyle.bgColor = EasyUI.GREEN;
 						btn.normalStyle.textColor = FlxColor.WHITE;
 						btn.cameras = state.cameras;
 						state.add(btn);
@@ -3943,11 +4013,11 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 										overwriteCheck(path + 'events.json', 'events.json', PsychJsonPrinter.print(pack.events, ['events']), function()
 										{
 											if(overwriteSavedSomething)
-												showOutput('Files saved successfully to: ${fileDialog.path}!');
+												showOutput(EasyUI.tr('Files saved successfully to: {1}!', [fileDialog.path]));
 										}, true);
 									}
 									else if(overwriteSavedSomething)
-										showOutput('Files saved successfully to: ${fileDialog.path}!');
+										showOutput(EasyUI.tr('Files saved successfully to: {1}!', [fileDialog.path]));
 								}
 								
 								overwriteSavedSomething = false;
@@ -3958,7 +4028,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					}
 					catch(e:Exception)
 					{
-						showOutput('Error: ${e.message}', true);
+						showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 						trace(e.stack);
 					}
 				});
@@ -3998,13 +4068,13 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						loadedChart.format = 'psych_v1_convert';
 						Song.convert(loadedChart);
 						File.saveContent(fileDialog.path, PsychJsonPrinter.print(loadedChart, ['sectionNotes', 'events']));
-						showOutput('Updated "$filePath" from format "$fmt" to "psych_v1" successfully!');
+						showOutput(EasyUI.tr('Updated "{1}" from format "{2}" to "psych_v1" successfully!', [filePath, fmt]));
 					}
-					else showOutput('Chart is already up-to-date! Format: "$fmt"', true);
+					else showOutput(EasyUI.tr('Chart is already up-to-date! Format: "{1}"', [fmt]), true);
 				}
 				catch(e:Exception)
 				{
-					showOutput('Error: ${e.message}', true);
+					showOutput(EasyUI.tr('Error: {1}', [e.message]), true);
 					trace(e.stack);
 				}
 			});
@@ -4075,8 +4145,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			btn.onClick = function()
 			{
 				lockedEvents = !lockedEvents;
-				if(lockedEvents) btn.text.text = '  Unlock Events';
-				else btn.text.text = '  Lock Events';
+				if(lockedEvents) btn.text.text = EasyUI.tr('  Unlock Events');
+				else btn.text.text = EasyUI.tr('  Lock Events');
 				eventLockOverlay.visible = lockedEvents;
 	
 				if(selectedNotes.length >= 1)
@@ -4166,7 +4236,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Delete all Notes in the song?', func));
 			else func();
 		}, btnWid);
-		btn.normalStyle.bgColor = FlxColor.RED;
+		btn.normalStyle.bgColor = EasyUI.DANGER;
 		btn.normalStyle.textColor = FlxColor.WHITE;
 		btn.text.alignment = LEFT;
 		tab_group.add(btn);
@@ -4187,7 +4257,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				if(!ignoreProgressCheckBox.checked) openSubState(new Prompt('Delete all Events in the song?', func));
 				else func();
 			}, btnWid);
-			btn.normalStyle.bgColor = FlxColor.RED;
+			btn.normalStyle.bgColor = EasyUI.DANGER;
 			btn.normalStyle.textColor = FlxColor.WHITE;
 			btn.text.alignment = LEFT;
 			tab_group.add(btn);
@@ -4247,7 +4317,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			vortexEnabled = !vortexEnabled;
 			chartEditorSave.data.vortex = vortexEnabled;
 			vortexIndicator.visible = strumLineNotes.visible = strumLineNotes.active = vortexEnabled;
-			vortexEditorButton.text.text = vortexEnabled ? '  Vortex Editor ON' : '  Vortex Editor OFF';
+			vortexEditorButton.text.text = EasyUI.tr(vortexEnabled ? '  Vortex Editor ON' : '  Vortex Editor OFF');
 
 			for (note in strumLineNotes)
 			{
@@ -4299,7 +4369,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					input.forceCase = UPPER_CASE;
 
 					var options:Array<WaveformTarget> = [INST, PLAYER, OPPONENT];
-					var radioGrp:PsychUIRadioGroup = new PsychUIRadioGroup(check.x + 120, check.y, ['Instrumental', 'Main Vocals', 'Opponent Vocals']);
+					var radioGrp:PsychUIRadioGroup = new PsychUIRadioGroup(check.x + 120, check.y, [EasyUI.tr('Instrumental'), EasyUI.tr('Main Vocals'), EasyUI.tr('Opponent Vocals')]);
 					radioGrp.cameras = state.cameras;
 					radioGrp.onClick = function()
 					{
@@ -4594,7 +4664,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		if(canQuickSave && Song.chartPath != null)
 		{
 			File.saveContent(Song.chartPath, chartData);
-			showOutput('Chart saved successfully to: ${Song.chartPath}');
+			showOutput(EasyUI.tr('Chart saved successfully to: {1}', [Song.chartPath]));
 		}
 		else
 		{
@@ -4606,7 +4676,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					var newPath:String = fileDialog.path;
 					Song.chartPath = newPath.replace('\\', '/');
 					reloadNotesDropdowns();
-					showOutput('Chart saved successfully to: $newPath');
+					showOutput(EasyUI.tr('Chart saved successfully to: {1}', [newPath]));
 
 				}, null, function() showOutput('Error on saving chart!', true));
 		}
@@ -4646,13 +4716,13 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	function updateGridVisibility()
 	{
-		showLastGridButton.text.text = showPreviousSection	? '  Hide Last Section' :  '  Show Last Section';
-		showNextGridButton.text.text = showNextSection		? '  Hide Next Section' :  '  Show Next Section';
+		showLastGridButton.text.text = EasyUI.tr(showPreviousSection ? '  Hide Last Section' : '  Show Last Section');
+		showNextGridButton.text.text = EasyUI.tr(showNextSection ? '  Hide Next Section' : '  Show Next Section');
 
 		prevGridBg.visible = (curSec > 0 && showPreviousSection);
 		nextGridBg.visible = (curSec < PlayState.SONG.notes.length - 1 && showNextSection);
 		
-		noteTypeLabelsButton.text.text = showNoteTypeLabels ? '  Hide Note Labels' : '  Show Note Labels';
+		noteTypeLabelsButton.text.text = EasyUI.tr(showNoteTypeLabels ? '  Hide Note Labels' : '  Show Note Labels');
 		for (num => text in MetaNote.noteTypeTexts)
 			text.visible = showNoteTypeLabels;
 		softReloadNotes();
@@ -4771,8 +4841,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				}
 
 			case PsychUIBox.DROP_EVENT:
-				chartEditorSave.data.mainBoxPosition = [mainBox.x, mainBox.y];
-				chartEditorSave.data.infoBoxPosition = [infoBox.x, infoBox.y];
+				chartEditorSave.data.easyMainBoxPosition = [mainBox.x, mainBox.y];
+				chartEditorSave.data.easyInfoBoxPosition = [infoBox.x, infoBox.y];
 		}
 	}
 
@@ -4781,8 +4851,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		if(upperBox.selectedTab != null)
 		{
 			var menu = upperBox.selectedTab.menu;
-			upperBox.bg.x = upperBox.x + upperBox.selectedIndex * (upperBox.width/upperBox.tabs.length);
-			upperBox.bg.setGraphicSize(menu.width, menu.height + 21);
+			upperBox.bg.x = upperBox.selectedTab.x;
+			upperBox.bg.setGraphicSize(menu.width, menu.height + upperBox.tabHeight + 1);
 			upperBox.bg.updateHitbox();
 		}
 	}
@@ -4799,7 +4869,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		openSubState(new EditorPlayState(cast notes, [vocals, opponentVocals]));
 		upperBox.isMinimized = true;
-		upperBox.visible = mainBox.visible = infoBox.visible = false;
+		upperBox.visible = mainBox.visible = infoBox.visible = chartStage.visible = false;
 	}
 
 	function goToPlayState()
@@ -4826,13 +4896,14 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		ClientPrefs.toggleVolumeKeys(true);
 		super.closeSubState();
 		upperBox.isMinimized = true;
-		upperBox.visible = mainBox.visible = infoBox.visible = true;
+		upperBox.visible = mainBox.visible = infoBox.visible = chartStage.visible = true;
 		upperBox.bg.visible = false;
 		updateAudioVolume();
 	}
 
 	override function destroy()
 	{
+		EasyUI.active = false;
 		Note.globalRgbShaders = [];
 		backend.NoteTypesConfig.clearNoteTypesData();
 
@@ -4905,7 +4976,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	{
 		if(FileSystem.exists(savePath))
 		{
-			openSubState(new Prompt('Overwrite: "$overwriteName"?', function()
+			openSubState(new Prompt(EasyUI.tr('Overwrite: "{1}"?', [overwriteName]), function()
 			{
 				overwriteSavedSomething = true;
 				File.saveContent(savePath, saveData);
@@ -4986,7 +5057,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				if(lockedEvents) selectedNotes = selectedNotes.filter((note:MetaNote) -> !note.isEvent);
 				onSelectNote();
 		}
-		showOutput('Undo #${currentUndo+1}: ${action.action}');
+		showOutput(EasyUI.tr('Undo #{1}: {2}', [currentUndo+1, EasyUI.tr(cast action.action)]));
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 		currentUndo++;
 	}
@@ -5019,7 +5090,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				if(lockedEvents) selectedNotes = selectedNotes.filter((note:MetaNote) -> !note.isEvent);
 				onSelectNote();
 		}
-		showOutput('Redo #${currentUndo+1}: ${action.action}');
+		showOutput(EasyUI.tr('Redo #{1}: {2}', [currentUndo+1, EasyUI.tr(cast action.action)]));
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 	}
 

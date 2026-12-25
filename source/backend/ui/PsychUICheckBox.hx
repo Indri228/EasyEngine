@@ -20,7 +20,7 @@ class PsychUICheckBox extends FlxSpriteGroup
 		boxGraphic();
 		add(box);
 
-		text = new FlxText(box.width + 4, 0, textWid, label);
+		text = new FlxText(box.width + 4, 0, textWid, EasyUI.tr(label));
 		text.y += box.height/2 - text.height/2;
 		add(text);
 
@@ -33,6 +33,17 @@ class PsychUICheckBox extends FlxSpriteGroup
 		box.animation.add('false', [0]);
 		box.animation.add('true', [1]);
 		box.animation.play('false');
+	}
+
+	public function grow()
+	{
+		box.setGraphicSize(EasyUI.BOX_SIZE, EasyUI.BOX_SIZE);
+		box.updateHitbox();
+		box.color = 0xFFBFF5CF;
+		EasyUI.font(text);
+		text.color = EasyUI.LIGHT;
+		text.fieldWidth = 0;
+		text.setPosition(box.x + box.width + 6, box.y + box.height/2 - text.height/2);
 	}
 
 	public var broadcastCheckBoxEvent:Bool = true;

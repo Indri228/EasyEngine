@@ -71,8 +71,38 @@ class WeekData {
 		this.fileName = fileName;
 	}
 
+	/**
+	 * Easy Engine: with a mod chosen in the main menu only its songs are in the lists.
+	 * A mod that adds no songs (skins, for example) is played with the songs of the game.
+	 */
+	public static function onlyModSongs():Bool
+	{
+		if(EasyMods.hideBaseSongs) return true;
+		#if MODS_ALLOWED
+		if(ClientPrefs.data.allModsAtOnce) return false;
+		var mod:String = Mods.getChosenMod();
+		if(mod.length < 1) return false;
+		if(CodenameMods.isCodename(mod)) return true;
+
+		var folder:String = Paths.mods(mod + '/weeks/');
+		if(FileSystem.exists(folder) && FileSystem.isDirectory(folder))
+			for (file in FileSystem.readDirectory(folder)) if(file.toLowerCase().endsWith('.json')) return true;
+		#end
+		return false;
+	}
+
+	public static function isLocked(name:String):Bool
+	{
+		var week:WeekData = weeksLoaded.get(name);
+		if(week.startUnlocked || week.weekBefore == null || week.weekBefore.length < 1) return false;
+		if(states.StoryMenuState.weekCompleted.get(week.weekBefore) == true) return false;
+		// the week of the game that has to be finished first is not in the list
+		return !(onlyModSongs() && !weeksLoaded.exists(week.weekBefore) && FileSystem.exists(Paths.getSharedPath('weeks/' + week.weekBefore + '.json')));
+	}
+
 	public static function reloadWeekFiles(isStoryMode:Null<Bool> = false)
 	{
+		var hideBase:Bool = onlyModSongs();
 		weeksList = [];
 		weeksLoaded.clear();
 		CodenameMods.clearCache();
@@ -91,7 +121,7 @@ class WeekData {
 		for (i in 0...sexList.length) {
 			for (j in 0...directories.length) {
 				var fileToCheck:String = directories[j] + 'weeks/' + sexList[i] + '.json';
-				if(!weeksLoaded.exists(sexList[i]) && !(EasyMods.hideBaseSongs && directories[j] == Paths.getSharedPath())) {
+				if(!weeksLoaded.exists(sexList[i]) && !(hideBase && directories[j] == Paths.getSharedPath())) {
 					var week:WeekFile = getWeekFile(fileToCheck);
 					if(week != null) {
 						var weekFile:WeekData = new WeekData(week, sexList[i]);
@@ -113,7 +143,7 @@ class WeekData {
 
 		#if MODS_ALLOWED
 		for (i in 0...directories.length) {
-			if(EasyMods.hideBaseSongs && directories[i] == Paths.getSharedPath()) continue;
+			if(hideBase && directories[i] == Paths.getSharedPath()) continue;
 			if(i >= originalLength)
 			{
 				var mod:String = directories[i].substring(Paths.mods().length, directories[i].length-1);

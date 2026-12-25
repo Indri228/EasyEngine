@@ -67,10 +67,11 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 
 	override function create()
 	{
+		EasyUI.begin();
 		Paths.clearStoredMemory();
 		Paths.clearUnusedMemory();
 
-		FlxG.sound.music.stop();
+		if(FlxG.sound.music != null) FlxG.sound.music.stop();
 		camEditor = initPsychCamera();
 
 		camHUD = new FlxCamera();
@@ -135,7 +136,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 		tipText.active = false;
 		add(tipText);
 
-		cameraZoomText = new FlxText(0, 50, 200, 'Zoom: 1x');
+		cameraZoomText = new FlxText(0, 50, 200, EasyUI.tr('Camera zoom: {1}x', [1]));
 		cameraZoomText.setFormat(null, 16, FlxColor.WHITE, CENTER, OUTLINE_FAST, FlxColor.BLACK);
 		cameraZoomText.scrollFactor.set();
 		cameraZoomText.borderSize = 1;
@@ -156,6 +157,14 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 		FlxG.camera.zoom = 1;
 
 		makeUIMenu();
+		EasyUI.dress(cast members);
+		UI_box.setPosition(FlxG.width - UI_box.bg.width - 15, 15);
+		UI_characterbox.setPosition(FlxG.width - UI_characterbox.bg.width - 15, UI_box.y + UI_box.bg.height + 10);
+		for (help in [helpBg, helpTexts]) //the help is above the panels
+		{
+			remove(help, true);
+			add(help);
+		}
 
 		updatePointerPos();
 		updateHealthBar();
@@ -896,7 +905,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 			if(FlxG.camera.zoom < 0.1) FlxG.camera.zoom = 0.1;
 		}
 
-		if(lastZoom != FlxG.camera.zoom) cameraZoomText.text = 'Zoom: ' + FlxMath.roundDecimal(FlxG.camera.zoom, 2) + 'x';
+		if(lastZoom != FlxG.camera.zoom) cameraZoomText.text = EasyUI.tr('Camera zoom: {1}x', [FlxMath.roundDecimal(FlxG.camera.zoom, 2)]);
 
 		// CHARACTER CONTROLS
 		var changedAnim:Bool = false;
@@ -1031,7 +1040,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 					}
 				}
 	
-				txt = 'Frames: ( $frames / ${length-1} )';
+				txt = EasyUI.tr('Frames: ( {1} / {2} )', [frames, length-1]);
 				//if(character.animation.curAnim.paused) txt += ' - PAUSED';
 				clr = FlxColor.WHITE;
 			}

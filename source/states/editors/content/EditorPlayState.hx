@@ -133,7 +133,7 @@ class EditorPlayState extends MusicBeatSubstate
 		dataTxt.borderSize = 1.25;
 		add(dataTxt);
 
-		var tipText:FlxText = new FlxText(10, FlxG.height - 24, 0, 'Press ESC to Go Back to Chart Editor', 16);
+		var tipText:FlxText = new FlxText(10, FlxG.height - 24, 0, EasyUI.tr('Press ESC to Go Back to Chart Editor'), 16);
 		tipText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		tipText.borderSize = 2;
 		tipText.scrollFactor.set();
@@ -233,10 +233,10 @@ class EditorPlayState extends MusicBeatSubstate
 		
 		var time:Float = CoolUtil.floorDecimal((Conductor.songPosition - ClientPrefs.data.noteOffset) / 1000, 1);
 		var songLen:Float = CoolUtil.floorDecimal(songLength / 1000, 1);
-		dataTxt.text = 'Time: $time / $songLen' +
-						'\n\nSection: $curSection' +
-						'\nBeat: $curBeat' +
-						'\nStep: $curStep';
+		dataTxt.text = EasyUI.tr('Time:') + ' $time / $songLen' +
+						'\n\n' + EasyUI.tr('Section:') + ' $curSection' +
+						'\n' + EasyUI.tr('Beat:') + ' $curBeat' +
+						'\n' + EasyUI.tr('Step:') + ' $curStep';
 		super.update(elapsed);
 	}
 
@@ -901,5 +901,5 @@ class EditorPlayState extends MusicBeatSubstate
 	}
 
 	function updateScore()
-		scoreTxt.text = 'Hits: $songHits | Misses: $songMisses';
+		scoreTxt.text = EasyUI.tr('Hits: {1} | Misses: {2}', [songHits, songMisses]);
 }

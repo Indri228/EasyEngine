@@ -55,6 +55,10 @@ class GameOverSubstate extends MusicBeatSubstate
 
 	var overlay:FlxSprite;
 	var overlayConfirmOffsets:FlxPoint = FlxPoint.get();
+
+	#if HSCRIPT_ALLOWED var modScript:backend.CodenameSong.CodenameScript = null; #end
+	var hasMusic:Bool = true;
+
 	override function create()
 	{
 		instance = this;
@@ -70,7 +74,18 @@ class GameOverSubstate extends MusicBeatSubstate
 		boyfriend.skipDance = true;
 		add(boyfriend);
 
-		FlxG.sound.play(Paths.sound(deathSoundName));
+		var hasSound:Bool = true;
+		#if HSCRIPT_ALLOWED
+		if(PlayState.instance.codename != null) modScript = PlayState.instance.codename.loadGameOver(this);
+		if(modScript != null)
+		{
+			modScript.setVar('character', boyfriend);
+			hasSound = (modScript.getVar('lossSFXName') != null);
+			hasMusic = (modScript.getVar('gameOverSong') != null);
+			modScript.call('create', []);
+		}
+		#end
+		if(hasSound) FlxG.sound.play(Paths.sound(deathSoundName));
 		FlxG.camera.scroll.set();
 		FlxG.camera.target = null;
 
@@ -130,12 +145,14 @@ class GameOverSubstate extends MusicBeatSubstate
 		}
 
 		super.create();
+		#if HSCRIPT_ALLOWED if(modScript != null) modScript.call('postCreate', []); #end
 	}
 
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
 
+		#if HSCRIPT_ALLOWED if(modScript != null) modScript.call('update', [elapsed]); #end
 		PlayState.instance.callOnScripts('onUpdate', [elapsed]);
 
 		var justPlayedLoop:Bool = false;
@@ -207,12 +224,21 @@ class GameOverSubstate extends MusicBeatSubstate
 	var isEnding:Bool = false;
 	function coolStartDeath(?volume:Float = 1):Void
 	{
+		if(!hasMusic) return;
 		FlxG.sound.music.play(true);
 		FlxG.sound.music.volume = volume;
 	}
 
 	function endBullshit():Void
 	{
+		#if HSCRIPT_ALLOWED
+		if(modScript != null && !isEnding)
+		{
+			var event:Dynamic = backend.CodenameSong.makeEvent();
+			modScript.call('onEnd', [event]);
+			if(event.cancelled == true) return;
+		}
+		#end
 		if (!isEnding)
 		{
 			isEnding = true;
@@ -243,6 +269,10 @@ class GameOverSubstate extends MusicBeatSubstate
 	override function destroy()
 	{
 		instance = null;
+		#if HSCRIPT_ALLOWED
+		if(modScript != null) modScript.call('destroy', []);
+		modScript = null;
+		#end
 		super.destroy();
 	}
 }

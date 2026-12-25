@@ -154,6 +154,19 @@ class VisualsSettingsSubState extends BaseOptionsMenu
 		addOption(option);
 		#end
 
+		var option:Option = new Option('Transition:',
+			'What closes the screen between the menus?',
+			'transition',
+			STRING,
+			['Stripes', 'Fade']);
+		addOption(option);
+
+		var option:Option = new Option('Results Screen',
+			'If checked, shows your accuracy, misses and grade after a song.',
+			'resultsScreen',
+			BOOL);
+		addOption(option);
+
 		var option:Option = new Option('Combo Stacking',
 			"If unchecked, Ratings and Combo won't stack, saving on System Memory and making them easier to read",
 			'comboStacking',

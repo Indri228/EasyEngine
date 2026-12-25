@@ -9,6 +9,7 @@ class TextFunctions
 			tag = tag.replace('.', '');
 
 			LuaUtils.destroyObject(tag);
+			funk.madeTags.push(tag);
 			var leText:FlxText = new FlxText(x, y, width, text, 16);
 			leText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 			if(PlayState.instance != null) leText.cameras = [PlayState.instance.camHUD];

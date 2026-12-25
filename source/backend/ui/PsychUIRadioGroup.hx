@@ -49,6 +49,16 @@ class PsychUIRadioGroup extends FlxSpriteGroup
 		this.maxItems = maxItems;
 	}
 
+	var _grown:Bool = false;
+	public function grow()
+	{
+		_grown = true;
+		for (radio in radios) radio.grow();
+		space *= EasyUI.SCALE;
+		textWidth = Std.int(textWidth * EasyUI.SCALE);
+		for (arrow in [arrowUp, arrowDown]) arrow.color = 0xFFBFF5CF;
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
@@ -313,6 +323,7 @@ class PsychUIRadioGroup extends FlxSpriteGroup
 			if(broadcastRadioGroupEvent) PsychUIEventHandler.event(CLICK_EVENT, this);
 		};
 		radio.visible = radio.active = true;
+		if(_grown) radio.grow();
 		radio.text.fieldWidth = textWidth;
 		radios.push(radio);
 		return insert(0, radio);

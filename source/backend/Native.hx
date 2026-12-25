@@ -6,11 +6,14 @@ import lime.system.System;
 
 import flixel.util.FlxColor;
 
+using StringTools;
+
 #if (cpp && windows)
 @:buildXml('
 <target id="haxe">
 	<lib name="dwmapi.lib" if="windows"/>
 	<lib name="gdi32.lib" if="windows"/>
+	<lib name="shell32.lib" if="windows"/>
 </target>
 ')
 @:cppFileCode('
@@ -18,6 +21,8 @@ import flixel.util.FlxColor;
 #include <dwmapi.h>
 #include <winuser.h>
 #include <wingdi.h>
+#include <shellapi.h>
+#include <string>
 
 #define attributeDarkMode 20
 #define attributeDarkModeFallback 19
@@ -92,6 +97,54 @@ class Native
 			getHandle();
 			if (curHandle != (HWND)0) SetWindowTextW(curHandle, (const wchar_t*){0}.wchar_str());
 		', title);
+		#end
+	}
+
+	/** Moves a file or a folder to the recycle bin, the path must be full. Windows asks if it does not fit there */
+	public static function moveToBin(path:String):Bool
+	{
+		#if (cpp && windows)
+		path = path.replace('/', '\\');
+		var result:Bool = false;
+		untyped __cpp__('
+			std::wstring from((const wchar_t*){0}.wchar_str());
+			from.push_back(0);
+			SHFILEOPSTRUCTW job;
+			memset(&job, 0, sizeof(job));
+			job.wFunc = FO_DELETE;
+			job.pFrom = from.c_str();
+			job.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
+			{1} = SHFileOperationW(&job) == 0 && !job.fAnyOperationsAborted;
+		', path, result);
+		return result;
+		#else
+		return false;
+		#end
+	}
+
+	/** Languages of the computer like "ru-RU": first the one of Windows itself, then the one of the region (dates and numbers) */
+	public static function getSystemLanguages():Array<String>
+	{
+		var test:String = EasyMods.getArg('-syslang'); // test key: -syslang pt-PT,en-US
+		if(test != null) return test.split(',');
+
+		#if (cpp && windows)
+		var windows:String = '';
+		var region:String = '';
+		untyped __cpp__('
+			char lang[16];
+			char country[16];
+			LCID ids[2] = { MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), GetUserDefaultLCID() };
+			for (int i = 0; i < 2; i++) {
+				if (!GetLocaleInfoA(ids[i], LOCALE_SISO639LANGNAME, lang, 16)) continue;
+				if (!GetLocaleInfoA(ids[i], LOCALE_SISO3166CTRYNAME, country, 16)) country[0] = 0;
+				::String name = ::String::create(lang) + HX_CSTRING("-") + ::String::create(country);
+				if (i == 0) {0} = name; else {1} = name;
+			}
+		', windows, region);
+		return [windows, region];
+		#else
+		return [openfl.system.Capabilities.language];
 		#end
 	}
 

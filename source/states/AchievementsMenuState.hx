@@ -120,6 +120,11 @@ class AchievementsMenuState extends MusicBeatState
 		add(descText);
 		add(nameText);
 		
+		var statsHint:FlxText = substates.ModSwitchSubState.makeText(0, 14, FlxG.width - 16, Language.getPhrase('stats_label', 'TAB - Statistics'), 20);
+		statsHint.alignment = RIGHT;
+		statsHint.color = 0xFFC6FF4A;
+		add(statsHint);
+
 		_changeSelection();
 		super.create();
 		
@@ -147,6 +152,11 @@ class AchievementsMenuState extends MusicBeatState
 
 	var goingBack:Bool = false;
 	override function update(elapsed:Float) {
+		if(!goingBack && subState == null && FlxG.keys.justPressed.TAB)
+		{
+			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
+			openSubState(new substates.StatsSubState());
+		}
 		if(!goingBack && options.length > 1)
 		{
 			var add:Int = 0;

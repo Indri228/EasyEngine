@@ -14,7 +14,7 @@ enum MainMenuColumn {
 
 class MainMenuState extends MusicBeatState
 {
-	public static var easyEngineVersion:String = '1.0';
+	public static var easyEngineVersion:String = '1.0.1';
 	public static var psychEngineVersion:String = '1.0.4'; // This is also used for Discord RPC
 	public static var curSelected:Int = 0;
 	public static var curColumn:MainMenuColumn = CENTER;
@@ -78,6 +78,8 @@ class MainMenuState extends MusicBeatState
 		magenta.color = 0xFFC6FF4A;
 		add(magenta);
 
+		if(EasyMods.isNewYear()) add(new objects.MenuSnow(70, 0.25, 0.7, 0.55));
+
 		menuItems = new FlxTypedGroup<FlxSprite>();
 		add(menuItems);
 
@@ -94,6 +96,14 @@ class MainMenuState extends MusicBeatState
 		{
 			rightItem = createMenuItem(rightOption, FlxG.width - 60, 490);
 			rightItem.x -= rightItem.width;
+		}
+
+		if(EasyMods.isNewYear())
+		{
+			// only the round buttons at the sides, on the big words it did not look good
+			if(leftItem != null) add(new objects.MenuSnow.Snowdrift(leftItem));
+			if(rightItem != null) add(new objects.MenuSnow.Snowdrift(rightItem, true));
+			add(new objects.MenuSnow(18, 0.7, 1.1, 0.85)); // in front of the buttons
 		}
 
 		var psychVer:FlxText = new FlxText(12, FlxG.height - 44, 0, "Easy Engine v" + easyEngineVersion + " (Psych " + psychEngineVersion + ")", 12);
@@ -119,7 +129,7 @@ class MainMenuState extends MusicBeatState
 		#end
 
 		#if CHECK_FOR_UPDATES
-		if (showOutdatedWarning && ClientPrefs.data.checkForUpdates && substates.OutdatedSubState.updateVersion != easyEngineVersion) {
+		if (showOutdatedWarning && ClientPrefs.data.checkForUpdates && substates.OutdatedSubState.isNeeded()) {
 			persistentUpdate = false;
 			showOutdatedWarning = false;
 			openSubState(new substates.OutdatedSubState());
@@ -132,7 +142,10 @@ class MainMenuState extends MusicBeatState
 	function createMenuItem(name:String, x:Float, y:Float):FlxSprite
 	{
 		var menuItem:FlxSprite = new FlxSprite(x, y);
-		menuItem.frames = Paths.getSparrowAtlas('mainmenu/menu_$name');
+		var image:String = 'mainmenu/menu_$name';
+		if((name == 'achievements' || name == 'options') && EasyMods.isNewYear() #if MODS_ALLOWED && !FileSystem.exists(Paths.modsImages(image)) #end) // pictures of a mod are more important
+			image = 'christmas/menu_$name';
+		menuItem.frames = Paths.getSparrowAtlas(image);
 		menuItem.animation.addByPrefix('idle', '$name idle', 24, true);
 		menuItem.animation.addByPrefix('selected', '$name selected', 24, true);
 		menuItem.animation.play('idle');

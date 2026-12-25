@@ -54,6 +54,34 @@ class Language
 		#end
 	}
 
+	/**
+	 * Easy Engine: the language for the first start. Takes the first language of the computer that has a translation,
+	 * a new file in "data" works by itself. "pt-PT" gets "pt-BR", it is better than English there
+	 */
+	public static function getSystemLanguage():String
+	{
+		#if (TRANSLATIONS_ALLOWED && sys)
+		var english:String = ClientPrefs.defaultData.language;
+		var files:Array<String> = [];
+		try
+		{
+			for (file in FileSystem.readDirectory(Paths.getSharedPath('data')))
+				if(file.toLowerCase().endsWith('.lang')) files.push(file.substr(0, file.length - 5));
+		}
+		catch(e:Dynamic) {}
+
+		for (lang in Native.getSystemLanguages())
+		{
+			lang = lang.trim().toLowerCase();
+			for (file in files) if(file.toLowerCase() == lang) return file;
+			for (file in files) if(file.split('-')[0].toLowerCase() == lang.split('-')[0]) return file;
+		}
+		return english;
+		#else
+		return ClientPrefs.defaultData.language;
+		#end
+	}
+
 	inline public static function getPhrase(key:String, ?defaultPhrase:String, values:Array<Dynamic> = null):String
 	{
 		#if TRANSLATIONS_ALLOWED

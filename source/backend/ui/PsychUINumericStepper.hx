@@ -45,6 +45,20 @@ class PsychUINumericStepper extends PsychUIInputText
 		value = defValue;
 	}
 
+	override function grow()
+	{
+		var size:Int = EasyUI.BOX_SIZE - 2;
+		var newWidth:Int = Std.int(bg.width * EasyUI.SCALE);
+		growTo(newWidth, EasyUI.BOX_SIZE, size * 2);
+		for (num => button in [buttonPlus, buttonMinus])
+		{
+			button.setGraphicSize(size, size);
+			button.updateHitbox();
+			button.color = 0xFFBFF5CF;
+			button.setPosition(bg.x + newWidth - 1 - size * (2 - num), bg.y + 1);
+		}
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);

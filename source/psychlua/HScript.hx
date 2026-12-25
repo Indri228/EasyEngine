@@ -82,6 +82,7 @@ class HScript extends Iris
 	#end
 
 	public var origin:String;
+	public var fileTime:Float = 0; // Easy Engine: to find changed files
 	override public function new(?parent:Dynamic, ?file:String, ?varsToBring:Any = null, ?manualRun:Bool = false)
 	{
 		if (file == null)
@@ -104,6 +105,7 @@ class HScript extends Iris
 			var f:String = file.replace('\\', '/');
 			if(f.contains('/') && !f.contains('\n')) {
 				scriptThing = File.getContent(f);
+				fileTime = FileSystem.stat(f).mtime.getTime();
 				scriptName = f;
 			}
 		}
@@ -561,6 +563,20 @@ class CustomInterp extends crowplexus.hscript.Interp
 		}
 
 		return Reflect.callMethod(o, f, args);
+	}
+
+	// Easy Engine: hscript-iris forgets to change local variables here, "i++" did nothing inside of functions
+	override function increment(e:crowplexus.hscript.Expr, prefix:Bool, delta:Int):Dynamic {
+		switch(crowplexus.hscript.Tools.expr(e)) {
+			case EIdent(id) if(locals.get(id) != null):
+				var l = locals.get(id);
+				if(l.const == true) error(ECustom('Cannot reassign final, for constant expression -> ' + id));
+				var old:Dynamic = l.r;
+				l.r = old + delta;
+				return prefix ? l.r : old;
+			default:
+		}
+		return super.increment(e, prefix, delta);
 	}
 
 	override function resolve(id: String): Dynamic {
